@@ -19,7 +19,7 @@ class ReportController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        if (! $request->user()?->hasRole(['admin', 'operator', 'viewer'])) {
+        if (! $request->user()?->hasRole(['admin', 'developer', 'operator', 'viewer'])) {
             abort(403, 'You are not allowed to view reports.');
         }
 

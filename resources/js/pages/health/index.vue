@@ -5,7 +5,7 @@ import { useAuthStore } from '@/stores/auth'
 import { http } from '@/services/http'
 
 const auth = useAuthStore()
-const canManage = computed(() => auth.hasRole(['admin', 'operator']))
+const canManage = computed(() => auth.hasRole(['admin', 'developer', 'operator']))
 const canDelete = computed(() => auth.isAdmin)
 
 // Dialog states

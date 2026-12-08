@@ -9,11 +9,11 @@ use Illuminate\Validation\Rule;
 class UpdateUserRoleRequest extends FormRequest
 {
     /**
-     * Only admins may change roles.
+     * Only admins and developers may change roles.
      */
     public function authorize(): bool
     {
-        return $this->user()?->hasRole(Role::Admin->value) ?? false;
+        return $this->user()?->hasAnyRole([Role::Admin->value, Role::Developer->value]) ?? false;
     }
 
     /**
