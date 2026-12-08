@@ -12,7 +12,7 @@ class DailyProductionPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->hasRole(['admin', 'operator', 'viewer']);
+        return $user->hasRole(['admin', 'developer', 'operator', 'viewer']);
     }
 
     /**
@@ -20,7 +20,7 @@ class DailyProductionPolicy
      */
     public function create(User $user): bool
     {
-        return $user->hasRole(['admin', 'operator']);
+        return $user->hasRole(['admin', 'developer', 'operator']);
     }
 
     /**
@@ -28,7 +28,7 @@ class DailyProductionPolicy
      */
     public function view(User $user, DailyProduction $dailyProduction): bool
     {
-        return $user->hasRole(['admin', 'operator', 'viewer']);
+        return $user->hasRole(['admin', 'developer', 'operator', 'viewer']);
     }
 
     /**
@@ -36,7 +36,7 @@ class DailyProductionPolicy
      */
     public function update(User $user, DailyProduction $dailyProduction): bool
     {
-        return $user->hasRole(['admin', 'operator']);
+        return $user->hasRole(['admin', 'developer', 'operator']);
     }
 
     /**
@@ -44,6 +44,6 @@ class DailyProductionPolicy
      */
     public function delete(User $user, DailyProduction $dailyProduction): bool
     {
-        return $user->hasRole(['admin']);
+        return $user->hasRole(['admin', 'developer']);
     }
 }
