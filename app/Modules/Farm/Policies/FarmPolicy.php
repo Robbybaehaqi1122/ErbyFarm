@@ -12,7 +12,7 @@ class FarmPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->hasRole(['admin', 'operator', 'viewer']);
+        return $user->hasRole(['admin', 'developer', 'operator', 'viewer']);
     }
 
     /**
@@ -20,7 +20,7 @@ class FarmPolicy
      */
     public function create(User $user): bool
     {
-        return $user->hasRole(['admin', 'operator']);
+        return $user->hasRole(['admin', 'developer', 'operator']);
     }
 
     /**
@@ -28,7 +28,7 @@ class FarmPolicy
      */
     public function view(User $user, Farm $farm): bool
     {
-        return $user->hasRole(['admin', 'operator', 'viewer']);
+        return $user->hasRole(['admin', 'developer', 'operator', 'viewer']);
     }
 
     /**
@@ -36,7 +36,7 @@ class FarmPolicy
      */
     public function update(User $user, Farm $farm): bool
     {
-        return $user->hasRole(['admin', 'operator']);
+        return $user->hasRole(['admin', 'developer', 'operator']);
     }
 
     /**
@@ -44,6 +44,6 @@ class FarmPolicy
      */
     public function delete(User $user, Farm $farm): bool
     {
-        return $user->hasRole(['admin']);
+        return $user->hasRole(['admin', 'developer']);
     }
 }
