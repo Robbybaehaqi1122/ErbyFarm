@@ -4,6 +4,7 @@ namespace App\Modules\User\Controllers;
 
 use App\Modules\User\Models\User;
 use App\Modules\User\Requests\StoreUserRequest;
+use App\Modules\User\Requests\UpdateUserPasswordRequest;
 use App\Modules\User\Requests\UpdateUserRequest;
 use App\Modules\User\Requests\UpdateUserRoleRequest;
 use App\Modules\User\Resources\UserResource;
@@ -122,6 +123,20 @@ class UserController extends Controller
 
         return response()->json([
             'user' => new UserResource($user->fresh('roles')),
+        ]);
+    }
+
+    /**
+     * Change a user's password.
+     */
+    public function updatePassword(UpdateUserPasswordRequest $request, User $user): JsonResponse
+    {
+        $user->update([
+            'password' => $request->validated('password'),
+        ]);
+
+        return response()->json([
+            'message' => 'Password pengguna berhasil diubah.',
         ]);
     }
 

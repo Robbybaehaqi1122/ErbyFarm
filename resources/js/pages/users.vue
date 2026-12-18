@@ -1,5 +1,6 @@
 <script setup>
 import { http } from '@/services/http'
+import { userProfileOptions } from '@/utils/userProfileOptions'
 
 const roleOptions = [
   { title: 'Superadmin / Developer', value: 'developer' },
@@ -29,38 +30,14 @@ const editAccountForm = ref({})
 const editAccountLoading = ref(false)
 const addLoading = ref(false)
 const deactivatingId = ref(null)
+const showPasswordDialog = ref(false)
+const passwordUser = ref(null)
+const passwordForm = ref({})
+const passwordErrors = ref({})
+const passwordErrorMessage = ref('')
+const passwordLoading = ref(false)
 
-const timezones = [
-  '(GMT-11:00) International Date Line West',
-  '(GMT-11:00) Midway Island',
-  '(GMT-10:00) Hawaii',
-  '(GMT-09:00) Alaska',
-  '(GMT-08:00) Pacific Time (US & Canada)',
-  '(GMT-07:00) Mountain Time (US & Canada)',
-  '(GMT-06:00) Central Time (US & Canada)',
-  '(GMT-05:00) Eastern Time (US & Canada)',
-  '(GMT-04:00) Atlantic Time (Canada)',
-  '(GMT-03:00) Brasilia',
-  '(GMT-02:00) Mid-Atlantic',
-  '(GMT-01:00) Azores',
-  '(GMT+00:00) London',
-  '(GMT+01:00) Berlin',
-  '(GMT+02:00) Athens',
-  '(GMT+03:00) Moscow',
-  '(GMT+04:00) Dubai',
-  '(GMT+05:00) Karachi',
-  '(GMT+06:00) Dhaka',
-  '(GMT+07:00) Jakarta',
-  '(GMT+08:00) Singapore',
-  '(GMT+09:00) Tokyo',
-  '(GMT+10:00) Sydney',
-]
-
-const currencies = ['USD', 'EUR', 'GBP', 'AUD', 'BRL', 'CAD', 'CNY', 'IDR']
-
-const countries = ['USA', 'Canada', 'UK', 'Indonesia', 'India', 'Australia']
-
-const languages = ['English', 'Indonesian', 'Arabic', 'Hindi', 'Urdu']
+const { timezones, currencies, countries, languages } = userProfileOptions
 
 const pagination = ref({
   currentPage: 1,
@@ -212,6 +189,38 @@ async function toggleAccountActive() {
   }
 }
 
+function openPasswordDialog(user) {
+  passwordUser.value = user
+  passwordForm.value = { password: '', passwordConfirmation: '' }
+  passwordErrors.value = {}
+  passwordErrorMessage.value = ''
+  showPasswordDialog.value = true
+}
+
+async function changeUserPassword() {
+  passwordLoading.value = true
+  passwordErrors.value = {}
+
+  try {
+    await http.patch(`/api/users/${passwordUser.value.id}/password`, {
+      password: passwordForm.value.password,
+      ['password_confirmation']: passwordForm.value.passwordConfirmation,
+    })
+
+    showPasswordDialog.value = false
+    passwordUser.value = null
+    passwordForm.value = {}
+    notifySuccess('Password pengguna berhasil diubah.')
+  }
+  catch (error) {
+    passwordErrors.value = error.errors ?? {}
+    passwordErrorMessage.value = error.data?.message ?? 'Gagal mengubah password pengguna.'
+  }
+  finally {
+    passwordLoading.value = false
+  }
+}
+
 async function removeUser(user) {
   if (!window.confirm(`Hapus pengguna ${user.name}?`))
     return
@@ -332,6 +341,12 @@ onMounted(() => loadUsers())
                       @click="openEditAccountDialog(user)"
                     >
                       Edit Account
+                    </VListItem>
+                    <VListItem
+                      prepend-icon="bx-lock"
+                      @click="openPasswordDialog(user)"
+                    >
+                      Ganti Password
                     </VListItem>
                     <VDivider />
                     <VListItem
@@ -629,6 +644,78 @@ onMounted(() => loadUsers())
                 </div>
               </VCol>
             </VRow>
+          </VForm>
+        </VCardText>
+      </VCard>
+    </VDialog>
+
+    <!-- Dialog Ganti Password -->
+    <VDialog
+      v-model="showPasswordDialog"
+      max-width="500"
+    >
+      <VCard>
+        <VCardTitle>
+          Ganti Password
+        </VCardTitle>
+
+        <VCardText>
+          <p class="mb-4">
+            Atur password baru untuk {{ passwordUser?.name }}.
+          </p>
+          <VAlert
+            v-if="passwordErrorMessage"
+            type="error"
+            variant="tonal"
+            class="mb-4"
+          >
+            {{ passwordErrorMessage }}
+          </VAlert>
+          <VForm @submit.prevent="changeUserPassword">
+            <VTextField
+              v-model="passwordForm.password"
+              label="Password Baru"
+              type="password"
+              autocomplete="new-password"
+              required
+              :rules="[
+                value => !!value || 'Password wajib diisi',
+                value => (value?.length ?? 0) >= 8 || 'Minimal 8 karakter',
+              ]"
+              :error-messages="passwordErrors.password"
+              class="mb-3"
+            />
+            <VTextField
+              v-model="passwordForm.passwordConfirmation"
+              label="Konfirmasi Password Baru"
+              type="password"
+              autocomplete="new-password"
+              required
+              :rules="[
+                value => !!value || 'Konfirmasi password wajib diisi',
+                value => value === passwordForm.password || 'Password tidak cocok',
+              ]"
+              :error-messages="passwordErrors.password_confirmation"
+              class="mb-3"
+            />
+
+            <div class="d-flex justify-end gap-2">
+              <VBtn
+                variant="tonal"
+                :disabled="passwordLoading"
+                @click="showPasswordDialog = false"
+              >
+                Batal
+              </VBtn>
+              <VBtn
+                variant="tonal"
+                color="primary"
+                type="submit"
+                :loading="passwordLoading"
+              >
+                Simpan Password
+              </VBtn>
+            </div>
           </VForm>
         </VCardText>
       </VCard>

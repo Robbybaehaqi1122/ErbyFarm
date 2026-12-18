@@ -1,6 +1,7 @@
 <script setup>
 import { http } from '@/services/http'
 import { useAuthStore } from '@/stores/auth'
+import { userProfileOptions } from '@/utils/userProfileOptions'
 import avatar1 from '@images/avatars/avatar-1.png'
 
 const auth = useAuthStore()
@@ -8,6 +9,7 @@ const refInputEl = ref()
 const form = ref({})
 const savedUser = ref(null)
 const saving = ref(false)
+const loadingProfile = ref(true)
 const deactivating = ref(false)
 const confirmDeactivate = ref(false)
 const errorMessage = ref('')
@@ -22,26 +24,13 @@ const roleLabels = {
 }
 
 const roleLabel = computed(() => {
-  const role = auth.roles[0]
+  const role = auth.user?.roles?.[0]
 
   return role ? roleLabels[role] ?? role : 'Member'
 })
 
 const avatarSrc = computed(() => form.value.avatarUrl || avatar1)
-
-const timezones = [
-  '(GMT+07:00) Jakarta',
-  '(GMT+08:00) Singapore',
-  '(GMT+09:00) Tokyo',
-  '(GMT+00:00) London',
-  '(GMT+01:00) Berlin',
-  '(GMT-05:00) Eastern Time (US & Canada)',
-  '(GMT-08:00) Pacific Time (US & Canada)',
-]
-
-const currencies = ['IDR', 'USD', 'EUR', 'GBP', 'AUD', 'BRL', 'CAD', 'CNY']
-const countries = ['Indonesia', 'USA', 'Canada', 'UK', 'India', 'Australia']
-const languages = ['Indonesian', 'English', 'Arabic', 'Hindi', 'Urdu']
+const { timezones, currencies, countries, languages } = userProfileOptions
 
 function fillForm(user) {
   if (!user)
@@ -150,11 +139,28 @@ async function deactivateAccount() {
 }
 
 onMounted(async () => {
-  await auth.fetchUser({ force: true })
-  fillForm(auth.user)
+  try {
+    await auth.fetchUser({ force: true })
+
+    if (!auth.user) {
+      errorMessage.value = 'Data akun tidak dapat dimuat. Silakan login ulang.'
+
+      return
+    }
+
+    fillForm(auth.user)
+  }
+  finally {
+    loadingProfile.value = false
+  }
 })
 
-watch(() => auth.user, user => fillForm(user))
+watch(() => auth.user, user => {
+  if (user) {
+    errorMessage.value = ''
+    fillForm(user)
+  }
+})
 </script>
 
 <template>
@@ -185,6 +191,7 @@ watch(() => auth.user, user => fillForm(user))
             <div class="d-flex flex-wrap gap-2">
               <VBtn
                 color="primary"
+                :disabled="loadingProfile || !savedUser"
                 @click="refInputEl?.click()"
               >
                 <VIcon
@@ -207,6 +214,7 @@ watch(() => auth.user, user => fillForm(user))
                 type="reset"
                 color="error"
                 variant="tonal"
+                :disabled="loadingProfile || !savedUser"
                 @click="resetAvatar"
               >
                 <span class="d-none d-sm-block">Reset</span>
@@ -225,7 +233,17 @@ watch(() => auth.user, user => fillForm(user))
 
         <VDivider />
 
-        <VCardText>
+        <VCardText v-if="loadingProfile">
+          <VProgressLinear
+            indeterminate
+            color="primary"
+          />
+          <p class="text-body-2 text-medium-emphasis mt-4 mb-0">
+            Memuat data akun...
+          </p>
+        </VCardText>
+
+        <VCardText v-else-if="savedUser">
           <VForm @submit.prevent="saveProfile">
             <VRow>
               <!-- 👉 Name -->
@@ -393,6 +411,7 @@ watch(() => auth.user, user => fillForm(user))
                   type="submit"
                   color="primary"
                   :loading="saving"
+                  :disabled="!savedUser"
                 >
                   Save changes
                 </VBtn>
@@ -401,6 +420,7 @@ watch(() => auth.user, user => fillForm(user))
                   color="secondary"
                   variant="tonal"
                   type="reset"
+                  :disabled="!savedUser"
                   @click.prevent="resetForm"
                 >
                   Reset

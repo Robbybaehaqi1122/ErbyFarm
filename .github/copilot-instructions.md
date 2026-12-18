@@ -1,0 +1,109 @@
+# ErbyFarm Repository Instructions
+
+## Project shape
+
+- This is a Laravel 11 + Vue 3 SPA: Laravel serves the Vue application from `resources/views/application.blade.php`, while the frontend lives in `resources/js/`.
+- Domain features live in `app/Modules/{Module}/`. The modules are Farm, Livestock, Production, Report, Finance, Inventory, Health, and User.
+- `App\Providers\ModularServiceProvider` auto-discovers modules, loads module providers/migrations/views/translations, registers API routes under `/api`, and registers the SPA fallback last.
+- Module API route files use paths relative to `/api`; for example, `Livestock/Routes/api.php` defines `livestocks`, while the final endpoint is `/api/livestocks`.
+- `routes/web.php` is only the SPA catch-all infrastructure; add module web/API behavior under `app/Modules/<Module>/Routes/`.
+- Keep shared cross-module code in `app/Support/`; do not place domain models or single-module services there.
+
+## Setup and commands
+
+Use npm, not pnpm: `package-lock.json` is current and `pnpm-lock.yaml` is stale.
+
+```sh
+composer install
+npm install
+```
+
+`npm install` runs `postinstall`, which generates `resources/js/plugins/iconify/icons.css`; do not edit generated icon or auto-import files.
+
+Development:
+
+```sh
+composer dev
+# or run separately:
+php artisan serve
+npm run dev
+```
+
+Backend tests:
+
+```sh
+php artisan test
+php artisan test --filter=TestName
+php artisan test tests/Feature/LivestockTest.php
+```
+
+`phpunit.xml` forces tests to SQLite `:memory:` with array cache/session/mail and a sync queue, regardless of the MySQL `.env` settings.
+
+PHP formatting:
+
+```sh
+./vendor/bin/pint
+```
+
+Frontend build:
+
+```sh
+npm run build
+```
+
+Lint only changed frontend files. The repository-wide lint script fixes files and also scans `public/build`, so do not use `npm run lint` after a build:
+
+```sh
+npx eslint <changed-files> -c .eslintrc.cjs --fix
+```
+
+After dependency or module changes, run the narrowest relevant test, then `npm run build` for frontend-affecting work.
+
+## Backend conventions
+
+- Module migrations belong directly in `app/Modules/<Module>/Migrations/`. `database/migrations/` is not where module migrations are discovered. Run `php artisan migrate` after adding one.
+- Follow the module layout: Controllers, Models, Policies, Providers, Routes, Migrations, Requests/Resources as needed, and optional module factories under `Database/Factories/`.
+- Route module controllers behind `auth:sanctum` and enforce authorization with `Gate::authorize(...)`; use module policies for model-level permissions.
+- Validate request data in controllers or Form Requests. The project uses inline Laravel validation in many existing controllers.
+- Use transactions and row locks for operations that synchronize related records. `DailyProduction` mortality changes must update `Livestock.current_population` atomically and reject mortality above the live population.
+- Preserve these domain invariants:
+  - Daily production is unique by `(livestock_id, date)`.
+  - Livestock `current_population` and `age_weeks` are defaulted when omitted on create.
+  - `Livestock` cascades from a deleted farm.
+  - Report `Hen Day` is `total eggs / sum(daily live population) * 100`.
+  - Finance general expenses use a nullable `farm_id`; `farm_id=general` is the frontend filter for those records.
+  - Inventory index summaries are global and must not be derived from table filters.
+  - Only admin/developer roles delete Finance, Inventory, and Health records.
+- User and authorization details:
+  - The first registered account is `developer`; later accounts are `viewer`.
+  - `developer` has the same access as `admin`.
+  - Spatie roles are created with `findOrCreate()` before assignment.
+  - `/api/users` CRUD is restricted to admin/developer.
+  - `PUT /api/auth/profile` may update account fields but never role.
+  - Login rejects inactive users.
+
+## Frontend conventions
+
+- Entry flow: `resources/js/main.js` → `App.vue`; plugins are auto-registered from `resources/js/plugins/*.{js,ts}`.
+- Routes are in `resources/js/plugins/router/routes.js`. The navigation guard fetches the user on every navigation and enforces `requiresAuth`, `guestOnly`, and route roles.
+- Add a page by creating a component under `resources/js/pages/`, adding it to `routes.js`, and linking it in `resources/js/layouts/components/NavItems.vue`.
+- Use `resources/js/services/http.js` (`http.get/post/put/patch/delete`) for API calls. It handles `/sanctum/csrf-cookie`, XSRF headers, 419 retries, and JSON errors. There is no axios instance.
+- Auth state is a Pinia store in `resources/js/stores/auth.js`. It exposes `fetchUser`, `login`, `register`, `logout`, `isAuthenticated`, `isAdmin`, and `hasRole`.
+- Path aliases:
+  - `@` → `resources/js`
+  - `@core` → core components
+  - `@layouts` → layout components
+  - `@images` → `resources/images`
+  - `@styles` → `resources/styles`
+- Vue, Vue Router, Pinia, `@vueuse/core`, and `@vueuse/math` APIs are auto-imported; do not add manual imports for `ref`, `computed`, `useRouter`, or Pinia helpers.
+- Components in `resources/js/components/`, `resources/js/@core/components/`, and `VueApexCharts` are auto-registered. Do not import Vuetify components or `vue3-apexcharts` directly.
+- Follow Vuetify 3 menu syntax: put `<VMenu activator="parent">` inside the activator element. Do not use Vuetify 2 `#activator="{ on, attrs }"` slots.
+- Use ESLint style conventions: no semicolons, single quotes, 2-space indentation, trailing commas, logical CSS props (`ps-*`, `pe-*`, `ms-*`, `me-*`), and computed keys for snake_case API fields in JS objects.
+- Use Boxicons (`bx-*`, `bxl-*`, `bxs-*`) plus approved `mdi`/`fa` icons. Do not use `tabler-*`.
+- Do not hand-edit generated files: `auto-imports.d.ts`, `components.d.ts`, `.eslintrc-auto-import.json`, or `resources/js/plugins/iconify/icons.css`.
+
+## Environment
+
+- The local `.env` uses MySQL; tests use SQLite `:memory:` from `phpunit.xml`.
+- Docker/Sail configuration is available in `docker-compose.yml` for PHP 8.4, MySQL 8, Redis, Selenium, and Mailpit.
+- Local PHP must satisfy `composer.json` (`^8.2`); the Node version is configured by `.nvmrc`.

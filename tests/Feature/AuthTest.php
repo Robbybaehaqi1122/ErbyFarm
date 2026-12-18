@@ -6,6 +6,7 @@ use App\Modules\User\Database\Seeders\RoleSeeder;
 use App\Modules\User\Enums\Role;
 use App\Modules\User\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -125,6 +126,58 @@ class AuthTest extends TestCase
             ->assertJsonPath('user.roles.0', Role::Operator->value);
 
         $this->assertTrue($operator->fresh()->hasRole(Role::Operator->value));
+    }
+
+    public function test_admin_can_change_a_user_password(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole(Role::Admin->value);
+
+        $target = User::factory()->create();
+        $target->assignRole(Role::Viewer->value);
+
+        Sanctum::actingAs($admin);
+
+        $this->patchJson("/api/users/{$target->id}/password", [
+            'password' => 'new-password',
+            'password_confirmation' => 'new-password',
+        ])->assertOk()
+            ->assertJsonPath('message', 'Password pengguna berhasil diubah.');
+
+        $this->assertTrue(Hash::check('new-password', $target->fresh()->password));
+    }
+
+    public function test_user_password_change_requires_matching_confirmation(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole(Role::Developer->value);
+
+        $target = User::factory()->create();
+        $target->assignRole(Role::Viewer->value);
+
+        Sanctum::actingAs($admin);
+
+        $this->patchJson("/api/users/{$target->id}/password", [
+            'password' => 'new-password',
+            'password_confirmation' => 'different-password',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors('password');
+    }
+
+    public function test_viewer_cannot_change_a_user_password(): void
+    {
+        $viewer = User::factory()->create();
+        $viewer->assignRole(Role::Viewer->value);
+
+        $target = User::factory()->create();
+        $target->assignRole(Role::Viewer->value);
+
+        Sanctum::actingAs($viewer);
+
+        $this->patchJson("/api/users/{$target->id}/password", [
+            'password' => 'new-password',
+            'password_confirmation' => 'new-password',
+        ])->assertForbidden();
     }
 
     public function test_admin_cannot_delete_their_own_account(): void

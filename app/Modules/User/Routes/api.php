@@ -36,5 +36,6 @@ Route::prefix('users')->name('api.users.')->middleware(['auth:sanctum', 'role:ad
     Route::get('{user}', [UserController::class, 'show'])->name('show');
     Route::put('{user}', [UserController::class, 'update'])->name('update');
     Route::patch('{user}/role', [UserController::class, 'updateRole'])->name('role.update');
+    Route::patch('{user}/password', [UserController::class, 'updatePassword'])->name('password.update');
     Route::delete('{user}', [UserController::class, 'destroy'])->name('destroy');
 });
