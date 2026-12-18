@@ -58,12 +58,13 @@ class DailyProductionController extends Controller
         Gate::authorize('create', DailyProduction::class);
 
         $validated = $request->validate([
-            'livestock_id' => ['required', 'integer', Rule::exists(Livestock::class, 'id')],
+            'livestock_id' => ['required', 'integer', Rule::exists('livestocks', 'id')->where('company_id', $request->user()->company_id)],
             'date' => [
                 'required',
                 'date',
                 Rule::unique('daily_productions')->where(
                     fn ($query) => $query
+                        ->where('company_id', $request->user()->company_id)
                         ->where('livestock_id', $request->integer('livestock_id'))
                         ->whereDate('date', $request->input('date'))
                 ),
@@ -106,12 +107,13 @@ class DailyProductionController extends Controller
         $targetLivestockId = $request->input('livestock_id', $dailyProduction->livestock_id);
 
         $validated = $request->validate([
-            'livestock_id' => ['sometimes', 'integer', Rule::exists(Livestock::class, 'id')],
+            'livestock_id' => ['sometimes', 'integer', Rule::exists('livestocks', 'id')->where('company_id', $dailyProduction->company_id)],
             'date' => [
                 'sometimes',
                 'date',
                 Rule::unique('daily_productions')
                     ->where(fn ($query) => $query
+                        ->where('company_id', $dailyProduction->company_id)
                         ->where('livestock_id', $targetLivestockId)
                         ->whereDate('date', $request->input('date')))
                     ->ignore($dailyProduction->id),

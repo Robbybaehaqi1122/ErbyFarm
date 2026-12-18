@@ -24,35 +24,16 @@ class AuthTest extends TestCase
         $this->withHeader('Origin', 'http://localhost');
     }
 
-    public function test_first_registered_user_becomes_developer(): void
+    public function test_public_registration_is_disabled(): void
     {
-        $response = $this->postJson('/api/auth/register', [
-            'name' => 'First Owner',
-            'email' => 'owner@example.com',
+        $this->postJson('/api/auth/register', [
+            'name' => 'Public User',
+            'email' => 'public@example.com',
             'password' => 'password',
             'password_confirmation' => 'password',
-        ]);
+        ])->assertNotFound();
 
-        $response->assertCreated()
-            ->assertJsonPath('user.email', 'owner@example.com')
-            ->assertJsonPath('user.roles.0', Role::Developer->value);
-
-        $this->assertDatabaseHas('users', ['email' => 'owner@example.com']);
-    }
-
-    public function test_later_registrations_become_viewers(): void
-    {
-        User::factory()->create();
-
-        $response = $this->postJson('/api/auth/register', [
-            'name' => 'Farm Staff',
-            'email' => 'staff@example.com',
-            'password' => 'password',
-            'password_confirmation' => 'password',
-        ]);
-
-        $response->assertCreated()
-            ->assertJsonPath('user.roles.0', Role::Viewer->value);
+        $this->assertDatabaseMissing('users', ['email' => 'public@example.com']);
     }
 
     public function test_user_can_login_with_valid_credentials(): void
@@ -244,6 +225,18 @@ class AuthTest extends TestCase
 
         $this->postJson('/api/auth/login', [
             'email' => 'inactive@example.com',
+            'password' => 'password',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors('email');
+    }
+
+    public function test_user_in_an_inactive_company_cannot_login(): void
+    {
+        $user = User::factory()->create();
+        $user->company->update(['is_active' => false]);
+
+        $this->postJson('/api/auth/login', [
+            'email' => $user->email,
             'password' => 'password',
         ])->assertUnprocessable()
             ->assertJsonValidationErrors('email');

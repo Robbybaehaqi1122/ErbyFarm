@@ -2,12 +2,13 @@
 
 namespace App\Modules\Inventory\Models;
 
+use App\Support\Tenancy\BelongsToCompany;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Inventory extends Model
 {
-    use HasFactory;
+    use BelongsToCompany, HasFactory;
 
     /**
      * The attributes that are mass assignable.
@@ -15,6 +16,7 @@ class Inventory extends Model
      * @var list<string>
      */
     protected $fillable = [
+        'company_id',
         'item_name',
         'category',
         'stock_quantity',
@@ -30,6 +32,7 @@ class Inventory extends Model
     protected function casts(): array
     {
         return [
+            'company_id' => 'integer',
             'stock_quantity' => 'decimal:2',
             'minimum_stock' => 'decimal:2',
         ];

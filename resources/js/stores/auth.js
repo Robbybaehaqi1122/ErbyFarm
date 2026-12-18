@@ -9,7 +9,8 @@ export const useAuthStore = defineStore('auth', () => {
 
   const isAuthenticated = computed(() => Boolean(user.value))
   const roles = computed(() => user.value?.roles ?? [])
-  const isAdmin = computed(() => roles.value.includes('admin') || roles.value.includes('developer'))
+  const isDeveloper = computed(() => roles.value.includes('developer'))
+  const isAdmin = computed(() => roles.value.includes('admin') || isDeveloper.value)
 
   async function fetchUser({ force = false } = {}) {
     if (initialized.value && !force)
@@ -57,22 +58,6 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  async function register(payload) {
-    loading.value = true
-
-    try {
-      const response = await http.post('/api/auth/register', payload)
-
-      user.value = response.user
-      initialized.value = true
-
-      return user.value
-    }
-    finally {
-      loading.value = false
-    }
-  }
-
   async function logout() {
     loading.value = true
 
@@ -99,11 +84,11 @@ export const useAuthStore = defineStore('auth', () => {
     roles,
     isAuthenticated,
     isAdmin,
+    isDeveloper,
     initialized,
     loading,
     fetchUser,
     login,
-    register,
     logout,
     hasRole,
   }

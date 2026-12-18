@@ -2,7 +2,6 @@
 
 namespace App\Modules\Finance\Controllers;
 
-use App\Modules\Farm\Models\Farm;
 use App\Modules\Finance\Models\Expense;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -65,7 +64,7 @@ class FinanceController extends Controller
         Gate::authorize('create', Expense::class);
 
         $validated = $request->validate([
-            'farm_id' => ['nullable', 'integer', Rule::exists(Farm::class, 'id')],
+            'farm_id' => ['nullable', 'integer', Rule::exists('farms', 'id')->where('company_id', $request->user()->company_id)],
             'category' => ['required', Rule::in(Expense::categories())],
             'amount' => ['required', 'numeric', 'min:0.01'],
             'date' => ['required', 'date'],
@@ -95,7 +94,7 @@ class FinanceController extends Controller
         Gate::authorize('update', $expense);
 
         $validated = $request->validate([
-            'farm_id' => ['sometimes', 'nullable', 'integer', Rule::exists(Farm::class, 'id')],
+            'farm_id' => ['sometimes', 'nullable', 'integer', Rule::exists('farms', 'id')->where('company_id', $expense->company_id)],
             'category' => ['sometimes', Rule::in(Expense::categories())],
             'amount' => ['sometimes', 'numeric', 'min:0.01'],
             'date' => ['sometimes', 'date'],

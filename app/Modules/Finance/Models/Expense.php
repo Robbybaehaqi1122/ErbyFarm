@@ -3,6 +3,7 @@
 namespace App\Modules\Finance\Models;
 
 use App\Modules\Farm\Models\Farm;
+use App\Support\Tenancy\BelongsToCompany;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -11,7 +12,7 @@ use Illuminate\Support\Carbon;
 
 class Expense extends Model
 {
-    use HasFactory;
+    use BelongsToCompany, HasFactory;
 
     /**
      * The attributes that are mass assignable.
@@ -19,6 +20,7 @@ class Expense extends Model
      * @var list<string>
      */
     protected $fillable = [
+        'company_id',
         'farm_id',
         'category',
         'amount',
@@ -34,6 +36,7 @@ class Expense extends Model
     protected function casts(): array
     {
         return [
+            'company_id' => 'integer',
             'farm_id' => 'integer',
             'amount' => 'decimal:2',
         ];

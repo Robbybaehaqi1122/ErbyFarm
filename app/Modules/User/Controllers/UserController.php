@@ -22,9 +22,12 @@ class UserController extends Controller
     public function index(Request $request): AnonymousResourceCollection
     {
         $search = $request->string('search')->trim()->toString();
+        $actor = $request->user();
 
         $users = User::query()
-            ->with('roles')
+            ->with(['roles', 'company'])
+            ->when(! $actor->hasRole('developer'), fn ($query) => $query->where('company_id', $actor->company_id))
+            ->when($actor->hasRole('developer') && $request->filled('company_id'), fn ($query) => $query->where('company_id', $request->integer('company_id')))
             ->when($search !== '', function ($query) use ($search): void {
                 $query->where(function ($query) use ($search): void {
                     $query->where('name', 'like', "%{$search}%")
@@ -42,6 +45,8 @@ class UserController extends Controller
      */
     public function show(User $user): JsonResponse
     {
+        abort_unless(request()->user()->can('view', $user), 404);
+
         return response()->json([
             'user' => new UserResource($user->load('roles')),
         ]);
@@ -52,7 +57,12 @@ class UserController extends Controller
      */
     public function store(StoreUserRequest $request): JsonResponse
     {
+        $companyId = $request->user()->hasRole('developer')
+            ? $request->validated('company_id')
+            : $request->user()->company_id;
+
         $user = User::create([
+            'company_id' => $companyId,
             'name' => $request->validated('name'),
             'email' => $request->validated('email'),
             'password' => $request->validated('password'),
@@ -146,6 +156,7 @@ class UserController extends Controller
     public function destroy(Request $request, User $user): JsonResponse
     {
         abort_if($request->user()->is($user), 422, 'You cannot delete your own account.');
+        abort_unless($request->user()->can('delete', $user), 404);
 
         $user->delete();
 

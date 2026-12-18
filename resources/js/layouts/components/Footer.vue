@@ -11,12 +11,7 @@
         size="1.25rem"
         class="mx-1"
       />
-      By <a
-        href="#"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="text-primary ms-1"
-      >ThemeSelection</a>
+      By <span class="text-primary ms-1">Erby Lintas Inovasi</span>
     </span>
   </div>
 </template>

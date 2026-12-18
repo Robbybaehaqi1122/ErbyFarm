@@ -2,10 +2,8 @@
 
 namespace App\Modules\User\Controllers;
 
-use App\Modules\User\Enums\Role;
 use App\Modules\User\Models\User;
 use App\Modules\User\Requests\LoginRequest;
-use App\Modules\User\Requests\RegisterRequest;
 use App\Modules\User\Requests\UpdateProfileRequest;
 use App\Modules\User\Resources\UserResource;
 use Illuminate\Http\JsonResponse;
@@ -13,9 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use Spatie\Permission\Models\Role as SpatieRole;
 
 class AuthController extends Controller
 {
@@ -30,11 +26,11 @@ class AuthController extends Controller
             ]);
         }
 
-        if (! $request->user()->is_active) {
+        if (! $request->user()->is_active || ! $request->user()->company?->is_active) {
             Auth::guard('web')->logout();
 
             throw ValidationException::withMessages([
-                'email' => 'Akun ini telah dinonaktifkan.',
+                'email' => 'Akun atau perusahaan ini telah dinonaktifkan.',
             ]);
         }
 
@@ -43,35 +39,6 @@ class AuthController extends Controller
         return response()->json([
             'user' => new UserResource($request->user()),
         ]);
-    }
-
-    /**
-     * Register a new account.
-     *
-     * The first account in the system becomes the superadmin / developer.
-     * Every later account starts as a read-only viewer until an admin changes its role.
-     */
-    public function register(RegisterRequest $request): JsonResponse
-    {
-        $user = DB::transaction(function () use ($request): User {
-            $user = User::create($request->safe()->only(['name', 'email', 'password']));
-
-            // Ensure the developer role exists in the database before assigning (Spatie).
-            $isFirst = User::query()->count() === 1;
-            $role = $isFirst ? Role::Developer->value : Role::Viewer->value;
-            SpatieRole::findOrCreate($role, 'web');
-
-            $user->assignRole($role);
-
-            return $user;
-        });
-
-        Auth::login($user);
-        $request->session()->regenerate();
-
-        return response()->json([
-            'user' => new UserResource($user),
-        ], 201);
     }
 
     /**

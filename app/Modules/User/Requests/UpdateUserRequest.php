@@ -2,7 +2,6 @@
 
 namespace App\Modules\User\Requests;
 
-use App\Modules\User\Enums\Role;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -13,7 +12,10 @@ class UpdateUserRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return $this->user()?->hasAnyRole([Role::Admin->value, Role::Developer->value]) ?? false;
+        $target = $this->route('user');
+
+        return $target instanceof \App\Modules\User\Models\User
+            && ($this->user()?->can('update', $target) ?? false);
     }
 
     /**
@@ -37,7 +39,7 @@ class UpdateUserRequest extends FormRequest
             'currency' => ['nullable', 'string', 'max:10'],
             'avatar_url' => ['nullable', 'url'],
             'is_active' => ['sometimes', 'boolean'],
-            'role' => ['sometimes', 'required', 'in:admin,operator,viewer,developer'],
+            'role' => ['sometimes', 'required', 'in:admin,operator,viewer'],
         ];
     }
 }

@@ -22,8 +22,10 @@ class FarmController extends Controller
 
         $farms = Farm::query()
             ->when($search !== '', function ($query) use ($search): void {
-                $query->where('name', 'like', "%{$search}%")
-                    ->orWhere('notes', 'like', "%{$search}%");
+                $query->where(function ($query) use ($search): void {
+                    $query->where('name', 'like', "%{$search}%")
+                        ->orWhere('notes', 'like', "%{$search}%");
+                });
             })
             ->when($request->filled('status'), function ($query) use ($request): void {
                 $query->where('status', $request->string('status'));
@@ -43,7 +45,7 @@ class FarmController extends Controller
         Gate::authorize('create', Farm::class);
 
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255', 'unique:farms,name'],
+            'name' => ['required', 'string', 'max:255', Rule::unique('farms', 'name')->where('company_id', $request->user()->company_id)],
             'capacity' => ['required', 'integer', 'min:1'],
             'status' => ['required', Rule::in(Farm::statuses())],
             'notes' => ['nullable', 'string'],
@@ -72,7 +74,7 @@ class FarmController extends Controller
         Gate::authorize('update', $farm);
 
         $validated = $request->validate([
-            'name' => ['sometimes', 'string', 'max:255', Rule::unique('farms', 'name')->ignore($farm->id)],
+            'name' => ['sometimes', 'string', 'max:255', Rule::unique('farms', 'name')->where('company_id', $farm->company_id)->ignore($farm->id)],
             'capacity' => ['sometimes', 'integer', 'min:1'],
             'status' => ['sometimes', Rule::in(Farm::statuses())],
             'notes' => ['sometimes', 'nullable', 'string'],

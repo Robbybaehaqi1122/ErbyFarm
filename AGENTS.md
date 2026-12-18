@@ -21,22 +21,26 @@ No CI workflows, no frontend tests, no pre-commit hooks. `README.md` is the stoc
 - Module API route files define paths **without** `/api` (the provider adds it). `routes/web.php` is comments only. The SPA catch-all is registered last and excludes `api/*`, so it cannot shadow module routes.
 - Cross-module shared code belongs in `app/Support/`; see `app/Support/README.md` (no domain models or single-module services there).
 
-## Modules (8)
+## Modules (9)
 
 | Module | API / owns | Non-obvious rules |
 |--------|-----------|-------------------|
-| User | `users`, `/api/auth/*`, `/api/users` | First registered account becomes `developer` (superadmin), later ones `viewer`; `developer` has the same access as admin in policies, routes, and menus. Spatie roles are `findOrCreate()`d before assignment — a new role enum case otherwise 500s. `logout` uses `Cookie::forget()` (session-based Sanctum token has no `delete()`); `me` returns `{ user: null }` when unauthenticated. Login rejects `is_active = false`. Details below. |
+| Company | `companies`, `/api/companies` | Developer-only company listing and provisioning; provisioning creates the company and its first admin in one transaction. |
+| User | `users`, `/api/auth/*`, `/api/users` | Public registration is disabled. A developer provisions companies and their first admin; company admins manage users in their own company. Developer can assign regular users to a selected company. Spatie roles are `findOrCreate()`d before assignment — a new role enum case otherwise 500s. `logout` uses `Cookie::forget()` (session-based Sanctum token has no `delete()`); `me` returns `{ user: null }` when unauthenticated. Login rejects inactive users and companies. Details below. |
 | Farm | `farms`, `/api/farms` | `name`, `capacity`, `status` (active/maintenance/inactive), `notes`. Gate policy. |
 | Livestock | `livestocks`, `/api/livestocks` | `farm_id` FK (cascade). `current_population`/`age_weeks` auto-filled on create when omitted. `Farm::livestocks()` hasMany. |
 | Production | `daily_productions`, `/api/daily-productions` | Unique on `(livestock_id, date)`. **Mortality sync:** recording/editing/deleting `mortality` adjusts `livestocks.current_population` in a transaction; mortality above live population → 422. |
 | Report | read-only, `/api/reports` | Aggregates `daily_productions`/`livestocks`/`farms`. Filters `from`, `to`, `farm_id`, `group_by` (day\|month). **Hen Day** = total_eggs / sum(daily live population) × 100. Viewer may read. Invalid date range → 422. |
 | Finance | `expenses`, `/api/expenses` | `farm_id` nullable (`nullOnDelete`); `null` = general business expense (index filter `farm_id=general`). Categories: pakan, obat_vaksin, operasional, gaji, lain_lain. Only admin deletes. |
-| Inventory | `inventories`, `/api/inventories` | Categories: pakan, obat, vitamin, perlengkapan. `stockStatus()` → out/low/safe. **Index summary is global** (ignores table filters). Only admin deletes. |
+| Inventory | `inventories`, `/api/inventories` | Categories: pakan, obat, vitamin, perlengkapan. `stockStatus()` → out/low/safe. Index summary is company-scoped and ignores table filters. Only admin deletes. |
 | Health | `health_records`, `/api/health-records` | `livestock_id` FK. Types: vaksinasi, pengobatan, vitamin, culling. Only admin deletes. |
 
 ### User module details
 
-- `/api/users` CRUD is admin/developer-only (`role:admin|developer` middleware). Self-service `PUT /api/auth/profile` accepts account fields but **never role** (no self-escalation).
+- SaaS uses a shared database with one `company_id` per user and per operational record. The tenant migration creates the initial “Erby Lintas Inovasi” company and assigns all pre-existing users and farm data to it.
+- Tenant-owned models use `App\Support\Tenancy\BelongsToCompany`, which scopes queries to the signed-in user's company and assigns ownership on create. Developer is the platform-wide exception; company admins are restricted to their tenant. Foreign-key request validation must constrain linked farms/livestock to the tenant being written: the actor's company on create and the existing record's company on update.
+- Public registration is disabled. `POST /api/companies` creates a company and its first admin; only developer may use it. Company admins create staff with no `company_id` input; the server assigns their company. Developer user creation requires a selected `company_id`. Never allow regular user management to assign the `developer` role or change a user's company.
+- `/api/users` CRUD is admin/developer-only (`role:admin|developer` middleware); company admins may only access users in their company. Self-service `PUT /api/auth/profile` accepts account fields but **never role** (no self-escalation).
 - Account fields: organization, phone, address, state, zip_code, country, language, timezone, currency, avatar_url, is_active. `UpdateUserRequest` marks `name`/`email` `sometimes` so a status-only toggle can send just `is_active`.
 - Pengguna page Aksi dropdown is **Edit Account** + Hapus; role and the Aktifkan/Nonaktifkan toggle live inside the Edit Account dialog, not as separate menu items.
 - Account Settings and navbar avatar render the logged-in user. Avatar data URLs are written to `public/uploads/avatars` (not gitignored).

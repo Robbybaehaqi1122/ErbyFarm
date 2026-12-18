@@ -5,6 +5,7 @@ namespace App\Modules\Livestock\Models;
 use App\Modules\Farm\Models\Farm;
 use App\Modules\Health\Models\HealthRecord;
 use App\Modules\Production\Models\DailyProduction;
+use App\Support\Tenancy\BelongsToCompany;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Livestock extends Model
 {
-    use HasFactory;
+    use BelongsToCompany, HasFactory;
 
     /**
      * The attributes that are mass assignable.
@@ -20,6 +21,7 @@ class Livestock extends Model
      * @var list<string>
      */
     protected $fillable = [
+        'company_id',
         'farm_id',
         'initial_population',
         'current_population',
@@ -36,6 +38,7 @@ class Livestock extends Model
     protected function casts(): array
     {
         return [
+            'company_id' => 'integer',
             'farm_id' => 'integer',
             'initial_population' => 'integer',
             'current_population' => 'integer',

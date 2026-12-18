@@ -17,6 +17,12 @@ export const routes = [
         meta: { roles: ['admin', 'developer'] },
       },
       {
+        path: 'companies',
+        name: 'companies',
+        component: () => import('@/pages/companies.vue'),
+        meta: { roles: ['developer'] },
+      },
+      {
         path: 'farms',
         name: 'farms',
         component: () => import('@/pages/farm/index.vue'),
@@ -92,12 +98,6 @@ export const routes = [
         path: 'login',
         name: 'login',
         component: () => import('@/pages/login.vue'),
-        meta: { guestOnly: true },
-      },
-      {
-        path: 'register',
-        name: 'register',
-        component: () => import('@/pages/register.vue'),
         meta: { guestOnly: true },
       },
       {

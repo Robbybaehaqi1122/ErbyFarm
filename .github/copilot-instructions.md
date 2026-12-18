@@ -3,7 +3,7 @@
 ## Project shape
 
 - This is a Laravel 11 + Vue 3 SPA: Laravel serves the Vue application from `resources/views/application.blade.php`, while the frontend lives in `resources/js/`.
-- Domain features live in `app/Modules/{Module}/`. The modules are Farm, Livestock, Production, Report, Finance, Inventory, Health, and User.
+- Domain features live in `app/Modules/{Module}/`. The modules are Company, Farm, Livestock, Production, Report, Finance, Inventory, Health, and User.
 - `App\Providers\ModularServiceProvider` auto-discovers modules, loads module providers/migrations/views/translations, registers API routes under `/api`, and registers the SPA fallback last.
 - Module API route files use paths relative to `/api`; for example, `Livestock/Routes/api.php` defines `livestocks`, while the final endpoint is `/api/livestocks`.
 - `routes/web.php` is only the SPA catch-all infrastructure; add module web/API behavior under `app/Modules/<Module>/Routes/`.
@@ -64,6 +64,8 @@ After dependency or module changes, run the narrowest relevant test, then `npm r
 - Module migrations belong directly in `app/Modules/<Module>/Migrations/`. `database/migrations/` is not where module migrations are discovered. Run `php artisan migrate` after adding one.
 - Follow the module layout: Controllers, Models, Policies, Providers, Routes, Migrations, Requests/Resources as needed, and optional module factories under `Database/Factories/`.
 - Route module controllers behind `auth:sanctum` and enforce authorization with `Gate::authorize(...)`; use module policies for model-level permissions.
+- SaaS tenancy uses a shared database and `company_id` on users and operational records. Tenant-owned models use `App\Support\Tenancy\BelongsToCompany`; linked foreign keys must be validated against the tenant being written (actor's company on create, existing record's company on update). Developer is platform-wide; company admins are tenant-scoped.
+- Public registration is disabled. Only developer may create a company, together with its first admin, via `/api/companies`. Company admins create staff without `company_id`; server assigns their company. Developer user creation requires a selected company, and normal user management must never grant the developer role or transfer a user between companies.
 - Validate request data in controllers or Form Requests. The project uses inline Laravel validation in many existing controllers.
 - Use transactions and row locks for operations that synchronize related records. `DailyProduction` mortality changes must update `Livestock.current_population` atomically and reject mortality above the live population.
 - Preserve these domain invariants:
@@ -72,11 +74,11 @@ After dependency or module changes, run the narrowest relevant test, then `npm r
   - `Livestock` cascades from a deleted farm.
   - Report `Hen Day` is `total eggs / sum(daily live population) * 100`.
   - Finance general expenses use a nullable `farm_id`; `farm_id=general` is the frontend filter for those records.
-  - Inventory index summaries are global and must not be derived from table filters.
+  - Inventory index summaries are company-scoped and must not be derived from table filters.
   - Only admin/developer roles delete Finance, Inventory, and Health records.
 - User and authorization details:
-  - The first registered account is `developer`; later accounts are `viewer`.
-  - `developer` has the same access as `admin`.
+  - Public registration is disabled. Developer provisions companies and their first admin; admins manage users in their own company.
+  - Developer is the platform-wide role; regular company admins are restricted to their company.
   - Spatie roles are created with `findOrCreate()` before assignment.
   - `/api/users` CRUD is restricted to admin/developer.
   - `PUT /api/auth/profile` may update account fields but never role.
@@ -88,7 +90,7 @@ After dependency or module changes, run the narrowest relevant test, then `npm r
 - Routes are in `resources/js/plugins/router/routes.js`. The navigation guard fetches the user on every navigation and enforces `requiresAuth`, `guestOnly`, and route roles.
 - Add a page by creating a component under `resources/js/pages/`, adding it to `routes.js`, and linking it in `resources/js/layouts/components/NavItems.vue`.
 - Use `resources/js/services/http.js` (`http.get/post/put/patch/delete`) for API calls. It handles `/sanctum/csrf-cookie`, XSRF headers, 419 retries, and JSON errors. There is no axios instance.
-- Auth state is a Pinia store in `resources/js/stores/auth.js`. It exposes `fetchUser`, `login`, `register`, `logout`, `isAuthenticated`, `isAdmin`, and `hasRole`.
+- Auth state is a Pinia store in `resources/js/stores/auth.js`. It exposes `fetchUser`, `login`, `logout`, `isAuthenticated`, `isAdmin`, `isDeveloper`, and `hasRole`.
 - Path aliases:
   - `@` → `resources/js`
   - `@core` → core components

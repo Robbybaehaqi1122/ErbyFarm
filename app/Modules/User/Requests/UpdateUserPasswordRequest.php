@@ -2,7 +2,7 @@
 
 namespace App\Modules\User\Requests;
 
-use App\Modules\User\Enums\Role;
+use App\Modules\User\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rules\Password;
 
@@ -13,7 +13,10 @@ class UpdateUserPasswordRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return $this->user()?->hasAnyRole([Role::Admin->value, Role::Developer->value]) ?? false;
+        $target = $this->route('user');
+
+        return $target instanceof User
+            && ($this->user()?->can('update', $target) ?? false);
     }
 
     /**

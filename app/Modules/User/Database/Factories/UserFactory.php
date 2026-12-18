@@ -2,6 +2,7 @@
 
 namespace App\Modules\User\Database\Factories;
 
+use App\Modules\Company\Models\Company;
 use App\Modules\User\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -32,6 +33,7 @@ class UserFactory extends Factory
     public function definition(): array
     {
         return [
+            'company_id' => Company::query()->where('slug', 'erby-lintas-inovasi')->value('id'),
             'name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),

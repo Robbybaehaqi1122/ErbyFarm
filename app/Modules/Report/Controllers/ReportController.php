@@ -26,7 +26,15 @@ class ReportController extends Controller
         $validated = $request->validate([
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date'],
-            'farm_id' => ['nullable', 'integer', Rule::exists(Farm::class, 'id')],
+            'farm_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('farms', 'id')->where(function ($query) use ($request): void {
+                    if (! $request->user()->hasRole('developer')) {
+                        $query->where('company_id', $request->user()->company_id);
+                    }
+                }),
+            ],
             'group_by' => ['nullable', Rule::in(['day', 'month'])],
         ]);
 

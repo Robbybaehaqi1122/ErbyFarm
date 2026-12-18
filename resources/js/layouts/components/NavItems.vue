@@ -27,6 +27,15 @@ const auth = useAuthStore()
   />
 
   <VerticalNavLink
+    v-if="auth.isDeveloper"
+    :item="{
+      title: 'Perusahaan',
+      to: '/companies',
+      icon: 'bx-buildings',
+    }"
+  />
+
+  <VerticalNavLink
     v-if="auth.hasRole(['admin', 'developer', 'operator'])"
     :item="{
       title: 'Kandang',

@@ -19,10 +19,6 @@ Route::prefix('auth')->name('api.auth.')->group(function (): void {
         ->middleware('throttle:6,1')
         ->name('login');
 
-    Route::post('register', [AuthController::class, 'register'])
-        ->middleware('throttle:6,1')
-        ->name('register');
-
     Route::middleware('auth:sanctum')->group(function (): void {
         Route::post('logout', [AuthController::class, 'logout'])->name('logout');
         Route::get('me', [AuthController::class, 'me'])->name('me');

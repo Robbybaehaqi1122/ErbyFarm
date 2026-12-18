@@ -4,13 +4,14 @@ namespace App\Modules\Farm\Models;
 
 use App\Modules\Finance\Models\Expense;
 use App\Modules\Livestock\Models\Livestock;
+use App\Support\Tenancy\BelongsToCompany;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Farm extends Model
 {
-    use HasFactory;
+    use BelongsToCompany, HasFactory;
 
     /**
      * The attributes that are mass assignable.
@@ -18,6 +19,7 @@ class Farm extends Model
      * @var list<string>
      */
     protected $fillable = [
+        'company_id',
         'name',
         'capacity',
         'status',
@@ -32,6 +34,7 @@ class Farm extends Model
     protected function casts(): array
     {
         return [
+            'company_id' => 'integer',
             'capacity' => 'integer',
         ];
     }

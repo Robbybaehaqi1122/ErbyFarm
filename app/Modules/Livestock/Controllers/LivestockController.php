@@ -2,7 +2,6 @@
 
 namespace App\Modules\Livestock\Controllers;
 
-use App\Modules\Farm\Models\Farm;
 use App\Modules\Livestock\Models\Livestock;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -51,7 +50,7 @@ class LivestockController extends Controller
         Gate::authorize('create', Livestock::class);
 
         $validated = $request->validate([
-            'farm_id' => ['required', 'integer', Rule::exists(Farm::class, 'id')],
+            'farm_id' => ['required', 'integer', Rule::exists('farms', 'id')->where('company_id', $request->user()->company_id)],
             'initial_population' => ['required', 'integer', 'min:1'],
             'current_population' => ['nullable', 'integer', 'min:0'],
             'entry_date' => ['required', 'date'],
@@ -85,7 +84,7 @@ class LivestockController extends Controller
         Gate::authorize('update', $livestock);
 
         $validated = $request->validate([
-            'farm_id' => ['sometimes', 'integer', Rule::exists(Farm::class, 'id')],
+            'farm_id' => ['sometimes', 'integer', Rule::exists('farms', 'id')->where('company_id', $livestock->company_id)],
             'initial_population' => ['sometimes', 'integer', 'min:1'],
             'current_population' => ['sometimes', 'integer', 'min:0'],
             'entry_date' => ['sometimes', 'date'],

@@ -3,7 +3,6 @@
 namespace App\Modules\Health\Controllers;
 
 use App\Modules\Health\Models\HealthRecord;
-use App\Modules\Livestock\Models\Livestock;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -60,7 +59,7 @@ class HealthController extends Controller
         Gate::authorize('create', HealthRecord::class);
 
         $validated = $request->validate([
-            'livestock_id' => ['required', 'integer', Rule::exists(Livestock::class, 'id')],
+            'livestock_id' => ['required', 'integer', Rule::exists('livestocks', 'id')->where('company_id', $request->user()->company_id)],
             'treatment_type' => ['required', Rule::in(HealthRecord::treatmentTypes())],
             'medicine_name' => ['nullable', 'string', 'max:255'],
             'dosage' => ['nullable', 'string', 'max:100'],
@@ -91,7 +90,7 @@ class HealthController extends Controller
         Gate::authorize('update', $healthRecord);
 
         $validated = $request->validate([
-            'livestock_id' => ['sometimes', 'integer', Rule::exists(Livestock::class, 'id')],
+            'livestock_id' => ['sometimes', 'integer', Rule::exists('livestocks', 'id')->where('company_id', $healthRecord->company_id)],
             'treatment_type' => ['sometimes', Rule::in(HealthRecord::treatmentTypes())],
             'medicine_name' => ['sometimes', 'nullable', 'string', 'max:255'],
             'dosage' => ['sometimes', 'nullable', 'string', 'max:100'],

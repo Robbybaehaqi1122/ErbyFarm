@@ -25,7 +25,8 @@ class UserPolicy
      */
     public function view(User $user, User $target): bool
     {
-        return $this->isAdminOrDeveloper($user) || $user->is($target);
+        return $user->hasRole(Role::Developer->value)
+            || ($user->company_id === $target->company_id && ($this->isAdminOrDeveloper($user) || $user->is($target)));
     }
 
     /**
@@ -33,7 +34,8 @@ class UserPolicy
      */
     public function update(User $user, User $target): bool
     {
-        return $this->isAdminOrDeveloper($user);
+        return $user->hasRole(Role::Developer->value)
+            || ($user->company_id === $target->company_id && $user->hasRole(Role::Admin->value));
     }
 
     /**
@@ -41,6 +43,8 @@ class UserPolicy
      */
     public function delete(User $user, User $target): bool
     {
-        return $this->isAdminOrDeveloper($user) && ! $user->is($target);
+        return ! $user->is($target)
+            && ($user->hasRole(Role::Developer->value)
+                || ($user->company_id === $target->company_id && $user->hasRole(Role::Admin->value)));
     }
 }

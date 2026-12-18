@@ -1,15 +1,19 @@
 <script setup>
 import { http } from '@/services/http'
+import { useAuthStore } from '@/stores/auth'
 import { userProfileOptions } from '@/utils/userProfileOptions'
 
+const auth = useAuthStore()
+
 const roleOptions = [
-  { title: 'Superadmin / Developer', value: 'developer' },
   { title: 'Admin / Owner', value: 'admin' },
   { title: 'Operator Kandang', value: 'operator' },
   { title: 'Viewer / Staff', value: 'viewer' },
 ]
 
 const users = ref([])
+const companies = ref([])
+const selectedCompanyId = ref(null)
 const loading = ref(false)
 const savingId = ref(null)
 const errorMessage = ref('')
@@ -50,7 +54,11 @@ async function loadUsers(page = 1) {
   errorMessage.value = ''
 
   try {
-    const response = await http.get(`/api/users?page=${page}`)
+    const companyFilter = auth.isDeveloper && selectedCompanyId.value
+      ? `&company_id=${selectedCompanyId.value}`
+      : ''
+
+    const response = await http.get(`/api/users?page=${page}${companyFilter}`)
 
     users.value = response.data
     pagination.value = {
@@ -67,7 +75,32 @@ async function loadUsers(page = 1) {
   }
 }
 
+async function loadCompanies() {
+  const response = await http.get('/api/companies')
+
+  companies.value = response
+  selectedCompanyId.value = response[0]?.id ?? null
+}
+
+async function initializeUsers() {
+  try {
+    if (auth.isDeveloper)
+      await loadCompanies()
+
+    await loadUsers()
+  }
+  catch (error) {
+    errorMessage.value = error.data?.message ?? 'Gagal memuat data pengguna.'
+  }
+}
+
 function openAddDialog() {
+  if (auth.isDeveloper && !selectedCompanyId.value) {
+    errorMessage.value = 'Pilih perusahaan terlebih dahulu.'
+
+    return
+  }
+
   editForm.value = { name: '', email: '', password: '', passwordConfirmation: '', role: 'viewer' }
   showAddDialog.value = true
 }
@@ -85,11 +118,15 @@ async function addUser() {
     }
 
     delete payload.passwordConfirmation
+    if (auth.isDeveloper)
+      payload['company_id'] = selectedCompanyId.value
 
     const response = await http.post('/api/users', payload)
 
-    users.value.unshift(response.user)
-    pagination.value.total += 1
+    if (response.user.company_id === selectedCompanyId.value || !auth.isDeveloper) {
+      users.value.unshift(response.user)
+      pagination.value.total += 1
+    }
     showAddDialog.value = false
     notifySuccess('Pengguna berhasil ditambahkan.')
   }
@@ -243,7 +280,7 @@ async function removeUser(user) {
   }
 }
 
-onMounted(() => loadUsers())
+onMounted(initializeUsers)
 </script>
 
 <template>
@@ -262,7 +299,7 @@ onMounted(() => loadUsers())
         variant="tonal"
         color="primary"
         prepend-icon="bx-plus"
-        :loading="loading"
+        :loading="loading || addLoading"
         @click="openAddDialog"
       >
         Tambah Pengguna
@@ -275,6 +312,17 @@ onMounted(() => loadUsers())
         {{ pagination.total }} pengguna
       </VChip>
     </div>
+
+    <VSelect
+      v-if="auth.isDeveloper"
+      v-model="selectedCompanyId"
+      :items="companies"
+      item-title="name"
+      item-value="id"
+      label="Perusahaan"
+      class="mb-4"
+      @update:model-value="loadUsers"
+    />
 
     <VAlert
       v-if="errorMessage"
@@ -293,6 +341,9 @@ onMounted(() => loadUsers())
           <tr>
             <th>Nama</th>
             <th>Email</th>
+            <th v-if="auth.isDeveloper">
+              Perusahaan
+            </th>
             <th style="width: 170px;">
               Role
             </th>
@@ -310,6 +361,9 @@ onMounted(() => loadUsers())
               {{ user.name }}
             </td>
             <td>{{ user.email }}</td>
+            <td v-if="auth.isDeveloper">
+              {{ user.company_name ?? '-' }}
+            </td>
             <td>
               <VChip
                 :color="
@@ -363,7 +417,7 @@ onMounted(() => loadUsers())
 
           <tr v-if="!loading && !users.length">
             <td
-              colspan="4"
+              :colspan="auth.isDeveloper ? 5 : 4"
               class="text-center text-medium-emphasis py-8"
             >
               Belum ada pengguna.
