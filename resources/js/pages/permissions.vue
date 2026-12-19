@@ -2,8 +2,10 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { http } from '@/services/http'
+import { useAuthStore } from '@/stores/auth'
 
 const { t } = useI18n()
+const auth = useAuthStore()
 const companies = ref([])
 const users = ref([])
 const selectedCompanyId = ref(null)
@@ -33,6 +35,11 @@ const modules = computed(() => [
 ])
 
 const isConfigured = computed(() => selectedUser.value?.permissions_configured ?? false)
+
+const selectedCompanyName = computed(() => companies.value.find(company => company.id === selectedCompanyId.value)?.name
+  ?? auth.user?.company_name
+  ?? auth.user?.organization
+  ?? '')
 
 const roleName = computed(() => {
   const role = selectedUser.value?.roles?.[0]
@@ -99,7 +106,8 @@ const loadUsers = async companyId => {
   try {
     const response = await http.get(`/api/users?company_id=${companyId}&per_page=200`)
 
-    users.value = response.data ?? response ?? []
+    users.value = (response.data ?? response ?? [])
+      .filter(user => String(user.id) !== String(auth.user?.id) && !user.roles?.includes('developer'))
 
     if (users.value.length)
       await loadPermissions(users.value[0].id)
@@ -159,12 +167,24 @@ const resetPermissions = async () => {
 onMounted(async () => {
   loading.value = true
   try {
-    const response = await http.get('/api/companies')
+    if (auth.isDeveloper) {
+      const response = await http.get('/api/companies')
 
-    companies.value = response.data ?? response ?? []
+      companies.value = response.data ?? response ?? []
 
-    if (companies.value.length)
-      await loadUsers(companies.value[0].id)
+      if (companies.value.length)
+        await loadUsers(companies.value[0].id)
+    } else {
+      const companyId = auth.user?.company_id
+
+      if (companyId) {
+        selectedCompanyId.value = companyId
+        companies.value = [{ id: companyId, name: selectedCompanyName.value }]
+        await loadUsers(companyId)
+      } else {
+        showFeedback(t('permissions.companyUnavailable'), 'error')
+      }
+    }
   } catch (error) {
     console.error(error)
     showFeedback(error.data?.message ?? t('permissions.loadFailed'), 'error')
@@ -200,6 +220,7 @@ onMounted(async () => {
       <VCardText>
         <VRow>
           <VCol
+            v-if="auth.isDeveloper"
             cols="12"
             md="6"
           >
@@ -216,8 +237,19 @@ onMounted(async () => {
             />
           </VCol>
           <VCol
+            v-else
             cols="12"
             md="6"
+          >
+            <VTextField
+              :model-value="selectedCompanyName"
+              :label="t('permissions.company')"
+              readonly
+            />
+          </VCol>
+          <VCol
+            cols="12"
+            :md="auth.isDeveloper ? 6 : 12"
           >
             <VSelect
               :model-value="selectedUserId"

@@ -26,7 +26,7 @@ export const routes = [
         path: 'permissions',
         name: 'permissions',
         component: () => import('@/pages/permissions.vue'),
-        meta: { roles: ['developer'] },
+        meta: { roles: ['admin', 'developer'] },
       },
       {
         path: 'farms',

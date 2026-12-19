@@ -109,4 +109,24 @@ class User extends Authenticatable
             default => false,
         };
     }
+
+    /**
+     * Determine whether this user may configure another member's module access.
+     */
+    public function canManageModulePermissionsFor(self $target): bool
+    {
+        if (
+            $this->is($target)
+            || $target->company_id === null
+            || $target->hasRole(Role::Developer->value)
+        ) {
+            return false;
+        }
+
+        return $this->hasRole(Role::Developer->value)
+            || (
+                $this->hasRole(Role::Admin->value)
+                && $this->company_id === $target->company_id
+            );
+    }
 }

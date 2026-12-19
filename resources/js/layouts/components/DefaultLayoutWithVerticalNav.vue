@@ -48,7 +48,7 @@ const { t } = useI18n()
 
         <NavbarThemeSwitcher class="me-1" />
 
-        <NavbarLanguageSwitcher class="me-1" />
+        <NavbarLanguageSwitcher />
 
         <UserProfile />
       </div>

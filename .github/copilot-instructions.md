@@ -83,6 +83,7 @@ After dependency or module changes, run the narrowest relevant test, then `npm r
   - Developer is the platform-wide role; regular company admins are restricted to their company.
   - Spatie roles are created with `findOrCreate()` before assignment.
   - `/api/users` CRUD is restricted to admin/developer.
+  - Per-user module permissions are manageable by Developer across companies or by a company Admin for other members in their own company; admins cannot manage themselves or Developer accounts.
   - `PUT /api/auth/profile` may update account fields but never role.
   - Login rejects inactive users.
 

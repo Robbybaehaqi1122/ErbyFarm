@@ -2,10 +2,10 @@
 
 namespace App\Modules\User\Controllers;
 
-use App\Modules\User\Enums\Role;
 use App\Modules\User\Models\User;
 use App\Modules\User\Requests\UpdateUserPermissionsRequest;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Permission;
@@ -15,9 +15,9 @@ class UserPermissionController extends Controller
     /**
      * Return a company's member's direct module permissions.
      */
-    public function show(User $user): JsonResponse
+    public function show(Request $request, User $user): JsonResponse
     {
-        $this->ensureCompanyUser($user);
+        $this->ensureCanManageMember($request, $user);
 
         return response()->json($this->permissionData($user));
     }
@@ -27,7 +27,7 @@ class UserPermissionController extends Controller
      */
     public function update(UpdateUserPermissionsRequest $request, User $user): JsonResponse
     {
-        $this->ensureCompanyUser($user);
+        $this->ensureCanManageMember($request, $user);
         $permissionNames = $request->validated('permissions');
 
         DB::transaction(function () use ($user, $permissionNames): void {
@@ -44,9 +44,9 @@ class UserPermissionController extends Controller
     /**
      * Remove explicit permissions and return the user to role-based defaults.
      */
-    public function destroy(User $user): JsonResponse
+    public function destroy(Request $request, User $user): JsonResponse
     {
-        $this->ensureCompanyUser($user);
+        $this->ensureCanManageMember($request, $user);
 
         DB::transaction(function () use ($user): void {
             $user->syncPermissions([]);
@@ -56,13 +56,12 @@ class UserPermissionController extends Controller
         return response()->json($this->permissionData($user->fresh()));
     }
 
-    /**
-     * Prevent platform accounts and unassigned users from being configured here.
-     */
-    private function ensureCompanyUser(User $user): void
+    private function ensureCanManageMember(Request $request, User $target): void
     {
+        $actor = $request->user();
+
         abort_unless(
-            $user->company_id !== null && ! $user->hasRole(Role::Developer->value),
+            $actor instanceof User && $actor->canManageModulePermissionsFor($target),
             404
         );
     }

@@ -3,18 +3,23 @@
 namespace App\Modules\User\Requests;
 
 use App\Modules\User\Enums\ModulePermission;
-use App\Modules\User\Enums\Role;
+use App\Modules\User\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class UpdateUserPermissionsRequest extends FormRequest
 {
     /**
-     * Only the platform developer may configure per-user module access.
+     * Developers manage company users globally; company admins manage peers in their own company.
      */
     public function authorize(): bool
     {
-        return $this->user()?->hasRole(Role::Developer->value) ?? false;
+        $actor = $this->user();
+        $target = $this->route('user');
+
+        return $actor instanceof User
+            && $target instanceof User
+            && $actor->canManageModulePermissionsFor($target);
     }
 
     /**

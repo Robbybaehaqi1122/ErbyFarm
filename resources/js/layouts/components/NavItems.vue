@@ -7,6 +7,14 @@ import { useI18n } from 'vue-i18n'
 
 const auth = useAuthStore()
 const { t } = useI18n()
+
+const hasOperationalAccess = computed(() => [
+  'farms',
+  'livestock',
+  'production',
+  'health',
+  'inventory',
+].some(module => auth.canAccessModule(module, 'view')))
 </script>
 
 <template>
@@ -17,6 +25,77 @@ const { t } = useI18n()
       title: t('nav.dashboard'),
       to: '/dashboard',
       icon: 'bx-home-smile',
+    }"
+  />
+
+  <VerticalNavGroup
+    v-if="hasOperationalAccess"
+    :item="{
+      title: t('nav.operations'),
+      icon: 'bx-building',
+    }"
+  >
+    <VerticalNavLink
+      v-if="auth.canAccessModule('farms', 'view')"
+      :item="{
+        title: t('nav.farms'),
+        to: '/farms',
+        icon: 'bx-building',
+      }"
+    />
+
+    <VerticalNavLink
+      v-if="auth.canAccessModule('livestock', 'view')"
+      :item="{
+        title: t('nav.livestock'),
+        to: '/livestocks',
+        icon: 'bx-layer',
+      }"
+    />
+
+    <VerticalNavLink
+      v-if="auth.canAccessModule('production', 'view')"
+      :item="{
+        title: t('nav.production'),
+        to: '/productions',
+        icon: 'bx-clipboard',
+      }"
+    />
+
+    <VerticalNavLink
+      v-if="auth.canAccessModule('health', 'view')"
+      :item="{
+        title: t('nav.health'),
+        to: '/health-records',
+        icon: 'bx-health',
+      }"
+    />
+
+    <VerticalNavLink
+      v-if="auth.canAccessModule('inventory', 'view')"
+      :item="{
+        title: t('nav.inventory'),
+        to: '/inventory',
+        icon: 'bx-package',
+      }"
+    />
+  </VerticalNavGroup>
+
+  <VerticalNavLink
+    v-if="auth.canAccessModule('finance', 'view')"
+    :item="{
+      title: t('nav.finance'),
+      to: '/finance',
+      icon: 'bx-wallet',
+    }"
+  />
+
+  <VerticalNavLink
+    v-if="auth.canAccessModule('reports', 'view')"
+    :item="{
+      title: t('nav.reports'),
+      to: '/reports',
+      icon: 'bx-bar-chart-alt-2',
     }"
   />
 
@@ -45,7 +124,7 @@ const { t } = useI18n()
     />
 
     <VerticalNavLink
-      v-if="auth.isDeveloper"
+      v-if="auth.isAdmin"
       :item="{
         title: t('nav.permissions'),
         to: '/permissions',
@@ -53,67 +132,4 @@ const { t } = useI18n()
       }"
     />
   </VerticalNavGroup>
-
-  <VerticalNavLink
-    v-if="auth.canAccessModule('farms', 'view')"
-    :item="{
-      title: t('nav.farms'),
-      to: '/farms',
-      icon: 'bx-building',
-    }"
-  />
-
-  <VerticalNavLink
-    v-if="auth.canAccessModule('livestock', 'view')"
-    :item="{
-      title: t('nav.livestock'),
-      to: '/livestocks',
-      icon: 'bx-layer',
-    }"
-  />
-
-  <VerticalNavLink
-    v-if="auth.canAccessModule('production', 'view')"
-    :item="{
-      title: t('nav.production'),
-      to: '/productions',
-      icon: 'bx-clipboard',
-    }"
-  />
-
-  <VerticalNavLink
-    v-if="auth.canAccessModule('reports', 'view')"
-    :item="{
-      title: t('nav.reports'),
-      to: '/reports',
-      icon: 'bx-bar-chart-alt-2',
-    }"
-  />
-
-  <VerticalNavLink
-    v-if="auth.canAccessModule('finance', 'view')"
-    :item="{
-      title: t('nav.finance'),
-      to: '/finance',
-      icon: 'bx-wallet',
-    }"
-  />
-
-  <VerticalNavLink
-    v-if="auth.canAccessModule('inventory', 'view')"
-    :item="{
-      title: t('nav.inventory'),
-      to: '/inventory',
-      icon: 'bx-package',
-    }"
-  />
-
-  <VerticalNavLink
-    v-if="auth.canAccessModule('health', 'view')"
-    :item="{
-      title: t('nav.health'),
-      to: '/health-records',
-      icon: 'bx-health',
-    }"
-  />
 </template>

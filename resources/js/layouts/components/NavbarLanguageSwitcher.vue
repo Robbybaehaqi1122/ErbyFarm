@@ -44,6 +44,7 @@ async function changeLanguage(language) {
   <IconBtn
     :aria-label="$t('language.label')"
     :disabled="saving"
+    class="me-1"
   >
     <VIcon icon="bx-globe" />
 

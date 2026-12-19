@@ -131,6 +131,50 @@ class TenancyTest extends TestCase
         ])->assertForbidden();
     }
 
+    public function test_company_admin_can_manage_permissions_for_other_tenant_members_only(): void
+    {
+        $company = Company::query()->where('slug', 'erby-lintas-inovasi')->firstOrFail();
+        $otherCompany = Company::factory()->create();
+
+        $admin = User::factory()->create(['company_id' => $company->id]);
+        $admin->assignRole(Role::Admin->value);
+
+        $otherAdmin = User::factory()->create(['company_id' => $company->id]);
+        $otherAdmin->assignRole(Role::Admin->value);
+
+        $operator = User::factory()->create(['company_id' => $company->id]);
+        $operator->assignRole(Role::Operator->value);
+
+        $outsideUser = User::factory()->create(['company_id' => $otherCompany->id]);
+        $outsideUser->assignRole(Role::Viewer->value);
+
+        Sanctum::actingAs($admin);
+
+        $this->getJson("/api/users/{$admin->id}/permissions")->assertNotFound();
+        $this->putJson("/api/users/{$admin->id}/permissions", [
+            'permissions' => [ModulePermission::FarmsView->value],
+        ])->assertForbidden();
+
+        $this->getJson("/api/users/{$otherAdmin->id}/permissions")
+            ->assertOk()
+            ->assertJsonPath('user.id', $otherAdmin->id);
+
+        $this->putJson("/api/users/{$otherAdmin->id}/permissions", [
+            'permissions' => [ModulePermission::FarmsView->value],
+        ])->assertOk()
+            ->assertJsonPath('user.permissions_configured', true);
+
+        $this->putJson("/api/users/{$operator->id}/permissions", [
+            'permissions' => [ModulePermission::FarmsView->value],
+        ])->assertOk()
+            ->assertJsonPath('user.permissions_configured', true);
+
+        $this->getJson("/api/users/{$outsideUser->id}/permissions")->assertNotFound();
+        $this->putJson("/api/users/{$outsideUser->id}/permissions", [
+            'permissions' => [ModulePermission::FarmsView->value],
+        ])->assertForbidden();
+    }
+
     public function test_developer_can_configure_and_reset_per_user_module_access(): void
     {
         $company = Company::query()->where('slug', 'erby-lintas-inovasi')->firstOrFail();
