@@ -2,6 +2,9 @@
 /* eslint-disable camelcase -- Laravel API payloads and responses use snake_case */
 import { ref, computed, onMounted } from 'vue'
 import { http } from '@/services/http'
+import { useI18n } from 'vue-i18n'
+
+const { t, locale } = useI18n()
 
 const loading = ref(false)
 const errorMessage = ref('')
@@ -35,14 +38,14 @@ const defaultFilters = () => {
 
 const filters = ref(defaultFilters())
 
-const groupOptions = [
-  { value: 'day', label: 'Harian' },
-  { value: 'month', label: 'Bulanan' },
-]
+const groupOptions = computed(() => [
+  { value: 'day', label: t('report.daily') },
+  { value: 'month', label: t('report.monthly') },
+])
 
-const formatNumber = value => Number(value ?? 0).toLocaleString('id-ID')
+const formatNumber = value => Number(value ?? 0).toLocaleString(locale.value === 'id' ? 'id-ID' : 'en-US')
 
-const formatDecimal = (value, digits = 2) => Number(value ?? 0).toLocaleString('id-ID', {
+const formatDecimal = (value, digits = 2) => Number(value ?? 0).toLocaleString(locale.value === 'id' ? 'id-ID' : 'en-US', {
   minimumFractionDigits: digits,
   maximumFractionDigits: digits,
 })
@@ -56,7 +59,7 @@ const formatDate = value => {
 
   const [year, month, day] = String(value).slice(0, 10).split('-')
 
-  return `${day}/${month}/${year}`
+  return new Date(`${year}-${month}-${day}T00:00:00`).toLocaleDateString(locale.value === 'id' ? 'id-ID' : 'en-US')
 }
 
 const formatPeriod = value => {
@@ -67,7 +70,7 @@ const formatPeriod = value => {
   if (report.value.meta?.group_by === 'month') {
     const [year, month] = value.split('-')
 
-    return new Date(Number(year), Number(month) - 1, 1).toLocaleDateString('id-ID', {
+    return new Date(Number(year), Number(month) - 1, 1).toLocaleDateString(locale.value === 'id' ? 'id-ID' : 'en-US', {
       month: 'long',
       year: 'numeric',
     })
@@ -104,25 +107,25 @@ const reportPeriodLabel = computed(() => {
   return `${formatDate(meta.from)} – ${formatDate(meta.to)}`
 })
 
-const farmHeaders = [
-  { title: 'Kandang', key: 'farm_name', align: 'start' },
-  { title: 'Hari', key: 'recorded_days', align: 'center' },
-  { title: 'Total Telur', key: 'total_eggs', align: 'end' },
-  { title: 'Berat Telur', key: 'egg_weight_kg', align: 'end' },
-  { title: 'Pakan/Hari', key: 'average_feed_kg', align: 'end' },
-  { title: 'Mortalitas', key: 'total_mortality', align: 'center' },
-  { title: 'Hen Day', key: 'hen_day', align: 'start', sortable: false },
-]
+const farmHeaders = computed(() => [
+  { title: t('report.farm'), key: 'farm_name', align: 'start' },
+  { title: t('report.days'), key: 'recorded_days', align: 'center' },
+  { title: t('report.totalEggs'), key: 'total_eggs', align: 'end' },
+  { title: t('report.eggWeight'), key: 'egg_weight_kg', align: 'end' },
+  { title: t('report.feedPerDay'), key: 'average_feed_kg', align: 'end' },
+  { title: t('report.mortality'), key: 'total_mortality', align: 'center' },
+  { title: t('report.henDay'), key: 'hen_day', align: 'start', sortable: false },
+])
 
-const periodHeaders = [
-  { title: 'Periode', key: 'period', align: 'start' },
-  { title: 'Telur', key: 'total_eggs', align: 'end' },
-  { title: 'Berat Telur', key: 'egg_weight_kg', align: 'end' },
-  { title: 'Pakan', key: 'total_feed_kg', align: 'end' },
-  { title: 'Air', key: 'total_water_liter', align: 'end' },
-  { title: 'Mortalitas', key: 'total_mortality', align: 'center' },
-  { title: 'Hen Day', key: 'hen_day', align: 'start', sortable: false },
-]
+const periodHeaders = computed(() => [
+  { title: t('report.periodLabel'), key: 'period', align: 'start' },
+  { title: t('report.totalEggs'), key: 'total_eggs', align: 'end' },
+  { title: t('report.eggWeight'), key: 'egg_weight_kg', align: 'end' },
+  { title: t('report.feed'), key: 'total_feed_kg', align: 'end' },
+  { title: t('report.water'), key: 'total_water_liter', align: 'end' },
+  { title: t('report.mortality'), key: 'total_mortality', align: 'center' },
+  { title: t('report.henDay'), key: 'hen_day', align: 'start', sortable: false },
+])
 
 const fetchFarms = async () => {
   try {
@@ -138,7 +141,7 @@ const fetchReport = async () => {
   errorMessage.value = ''
 
   if (filters.value.from && filters.value.to && filters.value.from > filters.value.to) {
-    errorMessage.value = 'Tanggal awal tidak boleh melebihi tanggal akhir.'
+    errorMessage.value = t('report.invalidRange')
 
     return
   }
@@ -172,7 +175,7 @@ const fetchReport = async () => {
   } catch (error) {
     const firstError = Object.values(error.errors ?? {})[0]?.[0]
 
-    errorMessage.value = firstError ?? error.data?.message ?? 'Gagal memuat laporan.'
+    errorMessage.value = firstError ?? error.data?.message ?? t('report.loadFailed')
   } finally {
     loading.value = false
   }
@@ -194,10 +197,10 @@ onMounted(() => {
     <div class="d-flex align-center justify-space-between mb-6">
       <div>
         <h1 class="text-h5 font-weight-semibold">
-          Laporan & Analitik
+          {{ t('report.title') }}
         </h1>
         <p class="text-body-2 text-medium-emphasis mb-0">
-          Rekapitulasi performa produksi, pakan, dan mortalitas peternakan.
+          {{ t('report.descriptionFull') }}
         </p>
       </div>
 
@@ -233,7 +236,7 @@ onMounted(() => {
           >
             <VTextField
               v-model="filters.from"
-              label="Dari Tanggal"
+              :label="t('common.fromDate')"
               type="date"
               density="compact"
               hide-details
@@ -247,7 +250,7 @@ onMounted(() => {
           >
             <VTextField
               v-model="filters.to"
-              label="Sampai Tanggal"
+              :label="t('common.toDate')"
               type="date"
               density="compact"
               hide-details
@@ -264,7 +267,7 @@ onMounted(() => {
               :items="farms"
               item-title="name"
               item-value="id"
-              label="Semua Kandang"
+              :label="t('report.allFarms')"
               density="compact"
               hide-details
               clearable
@@ -281,7 +284,7 @@ onMounted(() => {
               :items="groupOptions"
               item-title="label"
               item-value="value"
-              label="Kelompok Periode"
+              :label="t('report.periodGroup')"
               density="compact"
               hide-details
             />
@@ -295,7 +298,7 @@ onMounted(() => {
             prepend-icon="bx-reset"
             @click="resetFilters"
           >
-            Bulan Ini
+            {{ t('report.thisMonth') }}
           </VBtn>
           <VBtn
             color="primary"
@@ -303,7 +306,7 @@ onMounted(() => {
             :loading="loading"
             @click="fetchReport"
           >
-            Tampilkan Laporan
+            {{ t('report.showReport') }}
           </VBtn>
         </div>
       </VCardText>
@@ -329,13 +332,13 @@ onMounted(() => {
             </VAvatar>
             <div>
               <div class="text-caption text-medium-emphasis">
-                Total Telur
+                {{ t('report.totalEggs') }}
               </div>
               <div class="text-h5 font-weight-semibold">
                 {{ formatNumber(summary.total_eggs) }}
               </div>
               <div class="text-caption text-medium-emphasis">
-                Rata-rata {{ formatDecimal(summary.average_egg_weight_gram, 1) }} g/butir
+                {{ t('report.average') }} {{ formatDecimal(summary.average_egg_weight_gram, 1) }} g/{{ t('report.eggsUnit') }}
               </div>
             </div>
           </VCardText>
@@ -367,7 +370,7 @@ onMounted(() => {
                 {{ formatPercent(summary.hen_day) }}
               </div>
               <div class="text-caption text-medium-emphasis">
-                Rasio produksi harian
+                {{ t('report.henDayDescription') }}
               </div>
             </div>
           </VCardText>
@@ -393,13 +396,13 @@ onMounted(() => {
             </VAvatar>
             <div>
               <div class="text-caption text-medium-emphasis">
-                Rata-rata Pakan
+                {{ t('report.feedPerDay') }}
               </div>
               <div class="text-h5 font-weight-semibold">
                 {{ formatDecimal(summary.average_feed_kg) }} kg
               </div>
               <div class="text-caption text-medium-emphasis">
-                per hari • {{ formatDecimal(summary.average_water_liter) }} L air
+                {{ t('report.waterSummary', { amount: formatDecimal(summary.average_water_liter) }) }}
               </div>
             </div>
           </VCardText>
@@ -425,13 +428,13 @@ onMounted(() => {
             </VAvatar>
             <div>
               <div class="text-caption text-medium-emphasis">
-                Total Mortalitas
+                {{ t('report.totalMortality') }}
               </div>
               <div class="text-h5 font-weight-semibold">
-                {{ formatNumber(summary.total_mortality) }} ekor
+                {{ formatNumber(summary.total_mortality) }} {{ t('production.birdUnit') }}
               </div>
               <div class="text-caption text-medium-emphasis">
-                {{ formatDecimal(summary.average_mortality, 1) }} ekor/hari
+                {{ t('report.mortalityDaily', { amount: formatDecimal(summary.average_mortality, 1) }) }}
               </div>
             </div>
           </VCardText>
@@ -445,19 +448,18 @@ onMounted(() => {
       density="compact"
       class="mb-6"
     >
-      Hen Day (HD) = total telur ÷ total populasi hidup harian × 100%.
-      Rata-rata pakan dan air dihitung per hari tercatat.
+      {{ t('report.henDayFormula') }}
     </VAlert>
 
     <VCard class="mb-6">
       <VCardTitle class="d-flex align-center justify-space-between">
-        <span>Rekap per Kandang</span>
+        <span>{{ t('report.farmBreakdown') }}</span>
         <VChip
           size="small"
           variant="tonal"
           color="primary"
         >
-          {{ formatNumber(summary.farm_count) }} kandang
+          {{ t('report.farmCount', { count: formatNumber(summary.farm_count) }) }}
         </VChip>
       </VCardTitle>
 
@@ -473,11 +475,11 @@ onMounted(() => {
         </template>
 
         <template #item.recorded_days="{ item }">
-          {{ formatNumber(item.recorded_days) }} hari
+          {{ t('report.dayCount', { count: formatNumber(item.recorded_days) }) }}
         </template>
 
         <template #item.total_eggs="{ item }">
-          <span class="font-weight-medium">{{ formatNumber(item.total_eggs) }}</span> butir
+          <span class="font-weight-medium">{{ t('report.eggCount', { count: formatNumber(item.total_eggs) }) }}</span>
         </template>
 
         <template #item.egg_weight_kg="{ item }">
@@ -494,7 +496,7 @@ onMounted(() => {
             size="small"
             variant="tonal"
           >
-            {{ formatNumber(item.total_mortality) }} ekor
+            {{ formatNumber(item.total_mortality) }} {{ t('production.birdUnit') }}
           </VChip>
         </template>
 
@@ -527,7 +529,7 @@ onMounted(() => {
               color="light-gray"
             />
             <div class="text-subtitle-1 text-medium-emphasis mt-3">
-              Belum ada data pada periode ini.
+              {{ t('report.noPeriodData') }}
             </div>
           </div>
         </template>
@@ -536,13 +538,13 @@ onMounted(() => {
 
     <VCard>
       <VCardTitle class="d-flex align-center justify-space-between">
-        <span>Tren {{ report.meta?.group_by === 'month' ? 'Bulanan' : 'Harian' }}</span>
+        <span>{{ t(report.meta?.group_by === 'month' ? 'report.monthlyTrend' : 'report.dailyTrend') }}</span>
         <VChip
           size="small"
           variant="tonal"
           color="info"
         >
-          {{ formatNumber(summary.recorded_days) }} hari tercatat
+          {{ t('report.recordedDays', { count: formatNumber(summary.recorded_days) }) }}
         </VChip>
       </VCardTitle>
 
@@ -558,7 +560,7 @@ onMounted(() => {
         </template>
 
         <template #item.total_eggs="{ item }">
-          <span class="font-weight-medium">{{ formatNumber(item.total_eggs) }}</span> butir
+          <span class="font-weight-medium">{{ t('report.eggCount', { count: formatNumber(item.total_eggs) }) }}</span>
         </template>
 
         <template #item.egg_weight_kg="{ item }">
@@ -574,7 +576,7 @@ onMounted(() => {
         </template>
 
         <template #item.total_mortality="{ item }">
-          {{ formatNumber(item.total_mortality) }} ekor
+          {{ formatNumber(item.total_mortality) }} {{ t('production.birdUnit') }}
         </template>
 
         <template #item.hen_day="{ item }">
@@ -606,7 +608,7 @@ onMounted(() => {
               color="light-gray"
             />
             <div class="text-subtitle-1 text-medium-emphasis mt-3">
-              Belum ada data pada periode ini.
+              {{ t('report.noPeriodData') }}
             </div>
           </div>
         </template>

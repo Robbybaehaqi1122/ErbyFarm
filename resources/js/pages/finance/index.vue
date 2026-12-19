@@ -3,10 +3,13 @@
 import { ref, computed, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { http } from '@/services/http'
+import { useI18n } from 'vue-i18n'
 
 const auth = useAuthStore()
-const canManage = computed(() => auth.hasRole(['admin', 'developer', 'operator']))
-const canDelete = computed(() => auth.isAdmin)
+const { t, locale } = useI18n()
+const canCreate = computed(() => auth.canAccessModule('finance', 'create'))
+const canUpdate = computed(() => auth.canAccessModule('finance', 'update'))
+const canDelete = computed(() => auth.canAccessModule('finance', 'delete'))
 
 // Dialog states
 const dialog = ref(false)
@@ -33,7 +36,8 @@ const itemsPerPage = ref(10)
 
 const editingId = ref(null)
 const deletingLabel = ref('')
-const dialogTitle = ref('Tambah Pengeluaran')
+const dialogTitleKey = ref('finance.add')
+const dialogTitle = computed(() => t(dialogTitleKey.value))
 
 const toDateInput = date => {
   const year = date.getFullYear()
@@ -69,46 +73,46 @@ const emptyForm = () => ({
 
 const form = ref(emptyForm())
 
-const categoryMeta = {
-  pakan: { label: 'Pakan', icon: 'bx-bowl-hot', color: 'primary' },
-  obat_vaksin: { label: 'Obat & Vaksin', icon: 'bx-plus-medical', color: 'info' },
-  operasional: { label: 'Operasional', icon: 'bx-building', color: 'warning' },
-  gaji: { label: 'Gaji', icon: 'bx-group', color: 'success' },
-  lain_lain: { label: 'Lain-lain', icon: 'bx-dots-horizontal-rounded', color: 'secondary' },
-}
+const categoryMeta = computed(() => ({
+  pakan: { label: t('finance.categories.feed'), icon: 'bx-bowl-hot', color: 'primary' },
+  obat_vaksin: { label: t('finance.categories.medicine'), icon: 'bx-plus-medical', color: 'info' },
+  operasional: { label: t('finance.categories.operations'), icon: 'bx-building', color: 'warning' },
+  gaji: { label: t('finance.categories.salary'), icon: 'bx-group', color: 'success' },
+  lain_lain: { label: t('finance.categories.other'), icon: 'bx-dots-horizontal-rounded', color: 'secondary' },
+}))
 
-const categoryOptions = Object.entries(categoryMeta).map(([value, meta]) => ({
+const categoryOptions = computed(() => Object.entries(categoryMeta.value).map(([value, meta]) => ({
   value,
   title: meta.label,
   icon: meta.icon,
   color: meta.color,
-}))
+})))
 
-const categoryLabel = value => categoryMeta[value]?.label ?? value ?? '-'
-const categoryColor = value => categoryMeta[value]?.color ?? 'secondary'
-const categoryIcon = value => categoryMeta[value]?.icon ?? 'bx-category'
+const categoryLabel = value => categoryMeta.value[value]?.label ?? value ?? '-'
+const categoryColor = value => categoryMeta.value[value]?.color ?? 'secondary'
+const categoryIcon = value => categoryMeta.value[value]?.icon ?? 'bx-category'
 
 const farmOptions = computed(() => [
-  { id: 'general', name: 'Umum (seluruh farm)' },
+  { id: 'general', name: t('finance.generalFarm') },
   ...farms.value.map(farm => ({ id: farm.id, name: farm.name })),
 ])
 
-const headers = [
-  { title: 'Tanggal', key: 'date', align: 'start' },
-  { title: 'Kandang', key: 'farm', align: 'start', sortable: false },
-  { title: 'Kategori', key: 'category', align: 'start', sortable: false },
-  { title: 'Keterangan', key: 'description', align: 'start', sortable: false },
-  { title: 'Nominal', key: 'amount', align: 'end' },
-  { title: 'Aksi', key: 'actions', align: 'center', sortable: false },
-]
+const headers = computed(() => [
+  { title: t('finance.date'), key: 'date', align: 'start' },
+  { title: t('finance.farm'), key: 'farm', align: 'start', sortable: false },
+  { title: t('finance.category'), key: 'category', align: 'start', sortable: false },
+  { title: t('finance.description'), key: 'description', align: 'start', sortable: false },
+  { title: t('finance.amount'), key: 'amount', align: 'end' },
+  { title: t('common.actions'), key: 'actions', align: 'center', sortable: false },
+])
 
-const formatCurrency = value => Number(value ?? 0).toLocaleString('id-ID', {
+const formatCurrency = value => Number(value ?? 0).toLocaleString(locale.value === 'id' ? 'id-ID' : 'en-US', {
   style: 'currency',
   currency: 'IDR',
   maximumFractionDigits: 0,
 })
 
-const formatNumber = value => Number(value ?? 0).toLocaleString('id-ID')
+const formatNumber = value => Number(value ?? 0).toLocaleString(locale.value === 'id' ? 'id-ID' : 'en-US')
 
 const formatDate = value => {
   if (!value) {
@@ -117,7 +121,7 @@ const formatDate = value => {
 
   const [year, month, day] = String(value).slice(0, 10).split('-')
 
-  return `${day}/${month}/${year}`
+  return new Date(`${year}-${month}-${day}T00:00:00`).toLocaleDateString(locale.value === 'id' ? 'id-ID' : 'en-US')
 }
 
 const topCategory = computed(() => summary.value.by_category?.[0] ?? null)
@@ -201,7 +205,7 @@ const onOptionsChange = options => {
 
 const openCreateDialog = () => {
   editingId.value = null
-  dialogTitle.value = 'Tambah Pengeluaran'
+  dialogTitleKey.value = 'finance.add'
   formError.value = ''
   form.value = emptyForm()
   dialog.value = true
@@ -209,7 +213,7 @@ const openCreateDialog = () => {
 
 const openEditDialog = item => {
   editingId.value = item.id
-  dialogTitle.value = 'Edit Pengeluaran'
+  dialogTitleKey.value = 'finance.edit'
   formError.value = ''
   form.value = {
     farm_id: item.farm_id,
@@ -225,13 +229,13 @@ const saveExpense = async () => {
   formError.value = ''
 
   if (!form.value.category || !form.value.date) {
-    formError.value = 'Kategori dan tanggal wajib diisi.'
+    formError.value = t('finance.required')
 
     return
   }
 
   if (!form.value.amount || Number(form.value.amount) <= 0) {
-    formError.value = 'Nominal pengeluaran harus lebih dari 0.'
+    formError.value = t('finance.amountRequired')
 
     return
   }
@@ -257,7 +261,7 @@ const saveExpense = async () => {
   } catch (error) {
     const firstError = Object.values(error.errors ?? {})[0]?.[0]
 
-    formError.value = firstError ?? error.data?.message ?? 'Gagal menyimpan data'
+    formError.value = firstError ?? error.data?.message ?? t('finance.saveFailed')
   } finally {
     dialogLoading.value = false
   }
@@ -281,7 +285,7 @@ const deleteExpense = async () => {
 
     await fetchExpenses()
   } catch (error) {
-    alert(error.data?.message ?? 'Gagal menghapus data')
+    alert(error.data?.message ?? t('finance.deleteFailed'))
   } finally {
     deleteLoading.value = false
   }
@@ -298,21 +302,21 @@ onMounted(() => {
     <div class="d-flex align-center justify-space-between mb-6">
       <div>
         <h1 class="text-h5 font-weight-semibold">
-          Keuangan & Biaya
+          {{ t('finance.title') }}
         </h1>
         <p class="text-body-2 text-medium-emphasis mb-0">
-          Catat dan pantau seluruh pengeluaran operasional peternakan.
+          {{ t('finance.description') }}
         </p>
       </div>
 
       <VBtn
-        v-if="canManage"
+        v-if="canCreate"
         color="primary"
         variant="tonal"
         prepend-icon="bx-plus"
         @click="openCreateDialog"
       >
-        Tambah Pengeluaran
+        {{ t('finance.add') }}
       </VBtn>
     </div>
 
@@ -336,13 +340,13 @@ onMounted(() => {
             </VAvatar>
             <div>
               <div class="text-caption text-medium-emphasis">
-                Total Biaya
+                {{ t('finance.totalCost') }}
               </div>
               <div class="text-h5 font-weight-semibold">
                 {{ formatCurrency(summary.total_amount) }}
               </div>
               <div class="text-caption text-medium-emphasis">
-                Sesuai filter aktif
+                {{ t('finance.activeFilters') }}
               </div>
             </div>
           </VCardText>
@@ -368,13 +372,13 @@ onMounted(() => {
             </VAvatar>
             <div>
               <div class="text-caption text-medium-emphasis">
-                Jumlah Transaksi
+                {{ t('finance.transactionCount') }}
               </div>
               <div class="text-h5 font-weight-semibold">
                 {{ formatNumber(summary.total_records) }}
               </div>
               <div class="text-caption text-medium-emphasis">
-                transaksi tercatat
+                {{ t('finance.recorded') }}
               </div>
             </div>
           </VCardText>
@@ -400,13 +404,13 @@ onMounted(() => {
             </VAvatar>
             <div>
               <div class="text-caption text-medium-emphasis">
-                Rata-rata / Transaksi
+                {{ t('finance.averageTransaction') }}
               </div>
               <div class="text-h5 font-weight-semibold">
                 {{ formatCurrency(summary.average_amount) }}
               </div>
               <div class="text-caption text-medium-emphasis">
-                per pengeluaran
+                {{ t('finance.perExpense') }}
               </div>
             </div>
           </VCardText>
@@ -432,13 +436,13 @@ onMounted(() => {
             </VAvatar>
             <div>
               <div class="text-caption text-medium-emphasis">
-                Kategori Terbesar
+                {{ t('finance.largestCategory') }}
               </div>
               <div class="text-h6 font-weight-semibold">
                 {{ topCategory ? categoryLabel(topCategory.category) : '-' }}
               </div>
               <div class="text-caption text-medium-emphasis">
-                {{ topCategory ? formatCurrency(topCategory.total_amount) : 'Belum ada data' }}
+                {{ topCategory ? formatCurrency(topCategory.total_amount) : t('finance.noData') }}
               </div>
             </div>
           </VCardText>
@@ -456,7 +460,7 @@ onMounted(() => {
           >
             <VTextField
               v-model="filters.from"
-              label="Dari Tanggal"
+              :label="t('common.fromDate')"
               type="date"
               density="compact"
               hide-details
@@ -470,7 +474,7 @@ onMounted(() => {
           >
             <VTextField
               v-model="filters.to"
-              label="Sampai Tanggal"
+              :label="t('common.toDate')"
               type="date"
               density="compact"
               hide-details
@@ -487,7 +491,7 @@ onMounted(() => {
               :items="farmOptions"
               item-title="name"
               item-value="id"
-              label="Semua Kandang"
+              :label="t('finance.allFarms')"
               density="compact"
               hide-details
               clearable
@@ -504,7 +508,7 @@ onMounted(() => {
               :items="categoryOptions"
               item-title="title"
               item-value="value"
-              label="Semua Kategori"
+              :label="t('finance.allCategories')"
               density="compact"
               hide-details
               clearable
@@ -517,7 +521,7 @@ onMounted(() => {
           >
             <VTextField
               v-model="filters.search"
-              label="Cari keterangan / kandang"
+              :label="t('finance.search')"
               prepend-inner-icon="bx-search"
               density="compact"
               hide-details
@@ -534,7 +538,7 @@ onMounted(() => {
             prepend-icon="bx-reset"
             @click="resetFilters"
           >
-            Bulan Ini
+            {{ t('finance.thisMonth') }}
           </VBtn>
           <VBtn
             color="primary"
@@ -542,7 +546,7 @@ onMounted(() => {
             :loading="loading"
             @click="applyFilters"
           >
-            Terapkan Filter
+            {{ t('finance.applyFilters') }}
           </VBtn>
         </div>
       </VCardText>
@@ -555,13 +559,13 @@ onMounted(() => {
       >
         <VCard>
           <VCardTitle class="d-flex align-center justify-space-between">
-            <span>Daftar Pengeluaran</span>
+            <span>{{ t('finance.expenses') }}</span>
             <VChip
               size="small"
               variant="tonal"
               color="primary"
             >
-              {{ formatNumber(summary.total_records) }} transaksi
+              {{ formatNumber(summary.total_records) }} {{ t('finance.transactions') }}
             </VChip>
           </VCardTitle>
 
@@ -599,7 +603,7 @@ onMounted(() => {
                 variant="tonal"
                 color="secondary"
               >
-                Umum
+                {{ t('finance.general') }}
               </VChip>
             </template>
 
@@ -636,7 +640,7 @@ onMounted(() => {
             <template #item.actions="{ item }">
               <div class="d-flex justify-center gap-2">
                 <VBtn
-                  v-if="canManage"
+                  v-if="canUpdate"
                   icon
                   size="small"
                   variant="outlined"
@@ -666,17 +670,17 @@ onMounted(() => {
                   color="light-gray"
                 />
                 <div class="text-subtitle-1 text-medium-emphasis mt-4">
-                  Belum ada pengeluaran pada periode ini.
+                  {{ t('finance.noPeriodData') }}
                 </div>
                 <VBtn
-                  v-if="canManage"
+                  v-if="canCreate"
                   color="primary"
                   variant="tonal"
                   prepend-icon="bx-plus"
                   class="mt-4"
                   @click="openCreateDialog"
                 >
-                  Tambah Pengeluaran Pertama
+                  {{ t('finance.addFirst') }}
                 </VBtn>
               </div>
             </template>
@@ -689,7 +693,7 @@ onMounted(() => {
         lg="4"
       >
         <VCard>
-          <VCardTitle>Rincian per Kategori</VCardTitle>
+          <VCardTitle>{{ t('finance.categoryBreakdown') }}</VCardTitle>
           <VCardText>
             <div
               v-if="!categoriesSummary.length"
@@ -701,7 +705,7 @@ onMounted(() => {
                 color="light-gray"
               />
               <div class="text-body-2 text-medium-emphasis mt-3">
-                Belum ada data kategori.
+                {{ t('finance.noCategories') }}
               </div>
             </div>
 
@@ -734,7 +738,7 @@ onMounted(() => {
               />
 
               <div class="text-caption text-medium-emphasis mt-1">
-                {{ formatNumber(item.total_records) }} transaksi
+                {{ formatNumber(item.total_records) }} {{ t('finance.transactions') }}
               </div>
             </div>
           </VCardText>
@@ -766,9 +770,9 @@ onMounted(() => {
             :items="farms"
             item-title="name"
             item-value="id"
-            label="Kandang (opsional)"
-            placeholder="Pilih kandang"
-            hint="Kosongkan untuk pengeluaran umum seluruh farm."
+            :label="t('finance.optionalFarm')"
+            :placeholder="t('finance.chooseFarm')"
+            :hint="t('finance.optionalFarmHint')"
             persistent-hint
             clearable
             autofocus
@@ -779,7 +783,7 @@ onMounted(() => {
             :items="categoryOptions"
             item-title="title"
             item-value="value"
-            label="Kategori"
+            :label="t('finance.category')"
             class="mt-4"
             required
           />
@@ -791,12 +795,12 @@ onMounted(() => {
             >
               <VTextField
                 v-model="form.amount"
-                label="Nominal"
+                :label="t('finance.amount')"
                 type="number"
                 min="0.01"
                 step="0.01"
                 prefix="Rp"
-                placeholder="Misal: 1500000"
+                :placeholder="t('finance.amountPlaceholder')"
               />
             </VCol>
 
@@ -806,7 +810,7 @@ onMounted(() => {
             >
               <VTextField
                 v-model="form.date"
-                label="Tanggal Transaksi"
+                :label="t('finance.transactionDate')"
                 type="date"
                 required
               />
@@ -815,10 +819,10 @@ onMounted(() => {
 
           <VTextarea
             v-model="form.description"
-            label="Keterangan"
+            :label="t('finance.note')"
             rows="3"
             auto-grow
-            placeholder="Misal: Pembelian pakan layer 50 sak"
+            :placeholder="t('finance.descriptionPlaceholder')"
           />
         </VCardText>
 
@@ -828,14 +832,14 @@ onMounted(() => {
             variant="text"
             @click="dialog = false"
           >
-            Batal
+            {{ t('common.cancel') }}
           </VBtn>
           <VBtn
             color="primary"
             :loading="dialogLoading"
             @click="saveExpense"
           >
-            Simpan
+            {{ t('common.save') }}
           </VBtn>
         </VCardActions>
       </VCard>
@@ -847,9 +851,9 @@ onMounted(() => {
       max-width="400"
     >
       <VCard>
-        <VCardTitle>Hapus Pengeluaran?</VCardTitle>
+        <VCardTitle>{{ t('finance.deleteTitle') }}</VCardTitle>
         <VCardText>
-          Catatan <strong>{{ deletingLabel }}</strong> akan dihapus permanen.
+          {{ t('finance.deleteMessage', { name: deletingLabel }) }}
         </VCardText>
         <VCardActions>
           <VSpacer />
@@ -857,14 +861,14 @@ onMounted(() => {
             variant="text"
             @click="deleteDialog = false"
           >
-            Batal
+            {{ t('common.cancel') }}
           </VBtn>
           <VBtn
             color="error"
             :loading="deleteLoading"
             @click="deleteExpense"
           >
-            Hapus
+            {{ t('common.delete') }}
           </VBtn>
         </VCardActions>
       </VCard>

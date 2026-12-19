@@ -1,19 +1,21 @@
 <script setup>
 import { http } from '@/services/http'
 import { useAuthStore } from '@/stores/auth'
-import { userProfileOptions } from '@/utils/userProfileOptions'
+import { useI18n } from 'vue-i18n'
 
 const auth = useAuthStore()
+const { t } = useI18n()
 
-const roleOptions = [
-  { title: 'Admin / Owner', value: 'admin' },
-  { title: 'Operator Kandang', value: 'operator' },
-  { title: 'Viewer / Staff', value: 'viewer' },
-]
+const roleOptions = computed(() => [
+  { title: t('team.admin'), value: 'admin' },
+  { title: t('team.operator'), value: 'operator' },
+  { title: t('team.viewer'), value: 'viewer' },
+])
 
 const users = ref([])
 const companies = ref([])
 const selectedCompanyId = ref(null)
+const search = ref('')
 const loading = ref(false)
 const savingId = ref(null)
 const errorMessage = ref('')
@@ -41,7 +43,16 @@ const passwordErrors = ref({})
 const passwordErrorMessage = ref('')
 const passwordLoading = ref(false)
 
-const { timezones, currencies, countries, languages } = userProfileOptions
+const selectedCompanyName = computed(() => {
+  if (!auth.isDeveloper)
+    return auth.user?.company_name
+
+  return companies.value.find(company => company.id === selectedCompanyId.value)?.name
+})
+
+const teamDescription = computed(() => auth.isDeveloper
+  ? t('team.descriptionDeveloper')
+  : t('team.descriptionCompany', { company: selectedCompanyName.value || t('team.yourCompany') }))
 
 const pagination = ref({
   currentPage: 1,
@@ -54,11 +65,14 @@ async function loadUsers(page = 1) {
   errorMessage.value = ''
 
   try {
-    const companyFilter = auth.isDeveloper && selectedCompanyId.value
-      ? `&company_id=${selectedCompanyId.value}`
-      : ''
+    const query = new URLSearchParams({ page: String(page) })
 
-    const response = await http.get(`/api/users?page=${page}${companyFilter}`)
+    if (auth.isDeveloper && selectedCompanyId.value)
+      query.set('company_id', selectedCompanyId.value)
+    if (search.value.trim())
+      query.set('search', search.value.trim())
+
+    const response = await http.get(`/api/users?${query}`)
 
     users.value = response.data
     pagination.value = {
@@ -68,7 +82,7 @@ async function loadUsers(page = 1) {
     }
   }
   catch (error) {
-    errorMessage.value = error.data?.message ?? 'Gagal memuat pengguna.'
+    errorMessage.value = error.data?.message ?? t('team.loadFailed')
   }
   finally {
     loading.value = false
@@ -90,13 +104,13 @@ async function initializeUsers() {
     await loadUsers()
   }
   catch (error) {
-    errorMessage.value = error.data?.message ?? 'Gagal memuat data pengguna.'
+    errorMessage.value = error.data?.message ?? t('team.loadFailed')
   }
 }
 
 function openAddDialog() {
   if (auth.isDeveloper && !selectedCompanyId.value) {
-    errorMessage.value = 'Pilih perusahaan terlebih dahulu.'
+    errorMessage.value = t('team.chooseCompany')
 
     return
   }
@@ -128,10 +142,10 @@ async function addUser() {
       pagination.value.total += 1
     }
     showAddDialog.value = false
-    notifySuccess('Pengguna berhasil ditambahkan.')
+    notifySuccess(t('team.added'))
   }
   catch (error) {
-    errorMessage.value = error.data?.message ?? 'Gagal menambahkan pengguna.'
+    errorMessage.value = error.data?.message ?? t('team.addFailed')
   }
   finally {
     addLoading.value = false
@@ -143,20 +157,22 @@ function openEditAccountDialog(user) {
   editAccountForm.value = {
     name: user.name,
     email: user.email,
-    organization: user.organization ?? '',
-    phone: user.phone ?? '',
-    address: user.address ?? '',
-    state: user.state ?? '',
-    zipCode: user.zip_code ?? '',
-    country: user.country ?? '',
-    language: user.language ?? '',
-    timezone: user.timezone ?? '',
-    currency: user.currency ?? '',
-    avatarUrl: user.avatar_url ?? '',
     isActive: user.is_active ?? true,
     role: user.roles?.[0] ?? 'viewer',
   }
   showEditAccountDialog.value = true
+}
+
+function roleLabel(role) {
+  return roleOptions.value.find(option => option.value === role)?.title ?? role ?? '-'
+}
+
+function roleColor(role) {
+  return {
+    admin: 'primary',
+    operator: 'warning',
+    viewer: 'info',
+  }[role] ?? 'secondary'
 }
 
 async function saveEditAccount() {
@@ -166,13 +182,9 @@ async function saveEditAccount() {
   try {
     const payload = {
       ...editAccountForm.value,
-      ['zip_code']: editAccountForm.value.zipCode,
-      ['avatar_url']: editAccountForm.value.avatarUrl,
       ['is_active']: editAccountForm.value.isActive,
     }
 
-    delete payload.zipCode
-    delete payload.avatarUrl
     delete payload.isActive
 
     const response = await http.put(`/api/users/${editAccountUser.value.id}`, payload)
@@ -184,10 +196,10 @@ async function saveEditAccount() {
 
     showEditAccountDialog.value = false
     editAccountUser.value = null
-    notifySuccess('Perubahan akun berhasil disimpan.')
+    notifySuccess(t('team.updated'))
   }
   catch (error) {
-    errorMessage.value = error.data?.message ?? 'Gagal memperbarui akun.'
+    errorMessage.value = error.data?.message ?? t('team.updateFailed')
   }
   finally {
     editAccountLoading.value = false
@@ -199,9 +211,9 @@ async function toggleAccountActive() {
     return
 
   const nextActive = !editAccountForm.value.isActive
-  const action = nextActive ? 'Aktifkan' : 'Nonaktifkan'
+  const action = nextActive ? t('team.activate') : t('team.deactivate')
 
-  if (!window.confirm(`${action} akun ${editAccountUser.value.name}?`))
+  if (!window.confirm(t('team.togglePrompt', { action, name: editAccountUser.value.name })))
     return
 
   deactivatingId.value = editAccountUser.value.id
@@ -216,10 +228,10 @@ async function toggleAccountActive() {
     }
 
     editAccountForm.value.isActive = nextActive
-    notifySuccess(`Akun ${editAccountUser.value.name} berhasil ${action.toLowerCase()}.`)
+    notifySuccess(t(nextActive ? 'team.activated' : 'team.deactivated', { name: editAccountUser.value.name }))
   }
   catch (error) {
-    errorMessage.value = error.data?.message ?? `Gagal ${action.toLowerCase()} akun.`
+    errorMessage.value = t('team.toggleFailed', { action: action.toLowerCase() })
   }
   finally {
     deactivatingId.value = null
@@ -247,11 +259,11 @@ async function changeUserPassword() {
     showPasswordDialog.value = false
     passwordUser.value = null
     passwordForm.value = {}
-    notifySuccess('Password pengguna berhasil diubah.')
+    notifySuccess(t('team.passwordUpdated'))
   }
   catch (error) {
     passwordErrors.value = error.errors ?? {}
-    passwordErrorMessage.value = error.data?.message ?? 'Gagal mengubah password pengguna.'
+    passwordErrorMessage.value = error.data?.message ?? t('team.passwordFailed')
   }
   finally {
     passwordLoading.value = false
@@ -259,7 +271,7 @@ async function changeUserPassword() {
 }
 
 async function removeUser(user) {
-  if (!window.confirm(`Hapus pengguna ${user.name}?`))
+  if (!window.confirm(t('team.deletePrompt', { name: user.name })))
     return
 
   savingId.value = user.id
@@ -270,10 +282,10 @@ async function removeUser(user) {
 
     users.value = users.value.filter(item => item.id !== user.id)
     pagination.value.total -= 1
-    notifySuccess('Pengguna berhasil dihapus.')
+    notifySuccess(t('team.deleted'))
   }
   catch (error) {
-    errorMessage.value = error.data?.message ?? 'Gagal menghapus pengguna.'
+    errorMessage.value = error.data?.message ?? t('team.deleteFailed')
   }
   finally {
     savingId.value = null
@@ -288,10 +300,10 @@ onMounted(initializeUsers)
     <div class="d-flex align-center justify-space-between mb-6">
       <div>
         <h1 class="text-h5 font-weight-semibold">
-          Pengguna
+          {{ t('team.title') }}
         </h1>
         <p class="text-body-2 text-medium-emphasis mb-0">
-          Kelola akun dan role akses farm.
+          {{ teamDescription }}
         </p>
       </div>
 
@@ -302,14 +314,14 @@ onMounted(initializeUsers)
         :loading="loading || addLoading"
         @click="openAddDialog"
       >
-        Tambah Pengguna
+        {{ t('team.add') }}
       </VBtn>
 
       <VChip
         color="primary"
         variant="tonal"
       >
-        {{ pagination.total }} pengguna
+        {{ t('team.count', { count: pagination.total }) }}
       </VChip>
     </div>
 
@@ -319,9 +331,19 @@ onMounted(initializeUsers)
       :items="companies"
       item-title="name"
       item-value="id"
-      label="Perusahaan"
+      :label="t('team.company')"
       class="mb-4"
       @update:model-value="loadUsers"
+    />
+
+    <VTextField
+      v-model="search"
+      :label="t('team.search')"
+      prepend-inner-icon="bx-search"
+      clearable
+      class="mb-4"
+      @keyup.enter="loadUsers"
+      @click:clear="loadUsers"
     />
 
     <VAlert
@@ -339,16 +361,15 @@ onMounted(initializeUsers)
       <VTable>
         <thead>
           <tr>
-            <th>Nama</th>
-            <th>Email</th>
+            <th>{{ t('team.name') }}</th>
+            <th>{{ t('team.email') }}</th>
             <th v-if="auth.isDeveloper">
-              Perusahaan
+              {{ t('team.company') }}
             </th>
-            <th style="width: 170px;">
-              Role
-            </th>
+            <th>{{ t('team.role') }}</th>
+            <th>{{ t('team.status') }}</th>
             <th style="width: 140px;">
-              Aksi
+              {{ t('team.actions') }}
             </th>
           </tr>
         </thead>
@@ -366,17 +387,20 @@ onMounted(initializeUsers)
             </td>
             <td>
               <VChip
-                :color="
-                  user.roles?.[0] === 'admin'
-                    ? 'primary'
-                    : user.roles?.[0] === 'operator'
-                      ? 'warning'
-                      : 'info'
-                "
+                :color="roleColor(user.roles?.[0])"
                 variant="tonal"
                 size="small"
               >
-                {{ user.roles?.[0] ?? '-' }}
+                {{ roleLabel(user.roles?.[0]) }}
+              </VChip>
+            </td>
+            <td>
+              <VChip
+                :color="user.is_active ? 'success' : 'error'"
+                variant="tonal"
+                size="small"
+              >
+                {{ user.is_active ? t('team.active') : t('team.inactive') }}
               </VChip>
             </td>
             <td>
@@ -386,7 +410,7 @@ onMounted(initializeUsers)
                 size="small"
                 prepend-icon="bx-dots-vertical-rounded"
               >
-                Aksi
+                {{ t('team.actions') }}
 
                 <VMenu activator="parent">
                   <VList>
@@ -394,20 +418,20 @@ onMounted(initializeUsers)
                       prepend-icon="bx-user"
                       @click="openEditAccountDialog(user)"
                     >
-                      Edit Account
+                      {{ t('team.edit') }}
                     </VListItem>
                     <VListItem
                       prepend-icon="bx-lock"
                       @click="openPasswordDialog(user)"
                     >
-                      Ganti Password
+                      {{ t('team.resetPassword') }}
                     </VListItem>
                     <VDivider />
                     <VListItem
                       prepend-icon="bx-trash"
                       @click="removeUser(user)"
                     >
-                      Hapus
+                      {{ t('team.delete') }}
                     </VListItem>
                   </VList>
                 </VMenu>
@@ -417,10 +441,10 @@ onMounted(initializeUsers)
 
           <tr v-if="!loading && !users.length">
             <td
-              :colspan="auth.isDeveloper ? 5 : 4"
+              :colspan="auth.isDeveloper ? 6 : 5"
               class="text-center text-medium-emphasis py-8"
             >
-              Belum ada pengguna.
+              {{ t('team.noData') }}
             </td>
           </tr>
         </tbody>
@@ -437,7 +461,7 @@ onMounted(initializeUsers)
             :disabled="pagination.currentPage <= 1 || loading"
             @click="loadUsers(pagination.currentPage - 1)"
           >
-            Sebelumnya
+            {{ t('common.previous') }}
           </VBtn>
           <span class="text-body-2">
             {{ pagination.currentPage }} / {{ pagination.lastPage }}
@@ -448,58 +472,57 @@ onMounted(initializeUsers)
             :disabled="pagination.currentPage >= pagination.lastPage || loading"
             @click="loadUsers(pagination.currentPage + 1)"
           >
-            Berikutnya
+            {{ t('common.next') }}
           </VBtn>
         </div>
       </VCardText>
     </VCard>
 
-    <!-- 👉 Dialog Tambah Pengguna -->
+    <!-- Dialog tambah anggota -->
     <VDialog
       v-model="showAddDialog"
       max-width="500"
     >
       <VCard>
         <VCardTitle>
-          Tambah Pengguna
+          {{ t('team.add') }}
         </VCardTitle>
 
         <VCardText>
           <VForm @submit.prevent="addUser">
             <VTextField
               v-model="editForm.name"
-              label="Nama Lengkap"
+              :label="t('team.fullName')"
               required
-              :error-messages="editForm.name ? null : 'Nama wajib diisi'"
               class="mb-3"
             />
             <VTextField
               v-model="editForm.email"
-              label="Email"
+              :label="t('team.email')"
               type="email"
               required
-              :error-messages="editForm.email ? null : 'Email wajib diisi'"
+              :error-messages="editForm.email ? null : t('team.emailRequired')"
               class="mb-3"
             />
             <VTextField
               v-model="editForm.password"
-              label="Password"
+              :label="t('team.password')"
               type="password"
               required
-              :rules="[(v) => !!v || 'Password wajib diisi', (v) => (v && v.length >= 8) || 'Minimal 8 karakter']"
+              :rules="[(v) => !!v || t('team.passwordRequired'), (v) => (v && v.length >= 8) || t('team.passwordMin')]"
               class="mb-3"
             />
             <VTextField
               v-model="editForm.passwordConfirmation"
-              label="Konfirmasi Password"
+              :label="t('team.confirmPassword')"
               type="password"
               required
-              :error-messages="editForm.passwordConfirmation === editForm.password ? null : 'Password tidak cocok'"
+              :error-messages="editForm.passwordConfirmation && editForm.passwordConfirmation !== editForm.password ? t('team.passwordMismatch') : null"
               class="mb-3"
             />
             <VSelect
               v-model="editForm.role"
-              label="Role"
+              :label="t('team.role')"
               :items="roleOptions"
               item-title="title"
               item-value="value"
@@ -512,7 +535,7 @@ onMounted(initializeUsers)
                 variant="tonal"
                 @click="showAddDialog = false"
               >
-                Batal
+                {{ t('common.cancel') }}
               </VBtn>
               <VBtn
                 variant="tonal"
@@ -520,7 +543,7 @@ onMounted(initializeUsers)
                 type="submit"
                 :loading="addLoading"
               >
-                Simpan
+                {{ t('common.save') }}
               </VBtn>
             </div>
           </VForm>
@@ -528,176 +551,75 @@ onMounted(initializeUsers)
       </VCard>
     </VDialog>
 
-    <!-- 👉 Dialog Edit Account Detail -->
+    <!-- Dialog edit anggota -->
     <VDialog
       v-model="showEditAccountDialog"
-      max-width="700"
+      max-width="520"
     >
       <VCard>
         <VCardTitle>
-          Edit Account
+          {{ t('team.edit') }}
         </VCardTitle>
 
         <VCardText>
           <VForm @submit.prevent="saveEditAccount">
-            <VRow>
-              <!-- Avatar -->
-              <VCol
-                cols="12"
-                md="4"
+            <VTextField
+              v-model="editAccountForm.name"
+              :label="t('team.fullName')"
+              required
+              class="mb-3"
+            />
+            <VTextField
+              v-model="editAccountForm.email"
+              :label="t('team.email')"
+              type="email"
+              required
+              class="mb-3"
+            />
+            <VSelect
+              v-model="editAccountForm.role"
+              :label="t('team.roleInCompany')"
+              :items="roleOptions"
+              item-title="title"
+              item-value="value"
+              required
+              class="mb-3"
+            />
+            <div class="d-flex align-center justify-space-between mb-5">
+              <VChip
+                :color="editAccountForm.isActive ? 'success' : 'error'"
+                variant="tonal"
+                size="small"
               >
-                <VCard class="pa-4 text-center">
-                  <VAvatar
-                    size="100"
-                    class="mb-4"
-                    :image="
-                      editAccountForm.avatarUrl || '@images/avatars/avatar-1.png'
-                    "
-                  />
-                  <VBtn
-                    variant="tonal"
-                    color="primary"
-                    prepend-icon="bx-cloud-upload"
-                    @click.self="
-                      editAccountForm.avatarUrl = prompt('Masukkan URL avatar:') || editAccountForm.avatarUrl
-                    "
-                  >
-                    Upload Foto
-                  </VBtn>
-                </VCard>
-              </VCol>
-
-              <!-- Form fields -->
-              <VCol
-                cols="12"
-                md="8"
+                {{ editAccountForm.isActive ? t('team.accountActive') : t('team.accountInactive') }}
+              </VChip>
+              <VBtn
+                variant="tonal"
+                :color="editAccountForm.isActive ? 'error' : 'success'"
+                :prepend-icon="editAccountForm.isActive ? 'bx-power-off' : 'bx-check-circle'"
+                :loading="deactivatingId === editAccountUser?.id"
+                @click="toggleAccountActive"
               >
-                <VTextField
-                  v-model="editAccountForm.name"
-                  label="Nama Lengkap"
-                  required
-                  class="mb-3"
-                />
-                <VTextField
-                  v-model="editAccountForm.email"
-                  label="Email"
-                  type="email"
-                  required
-                  class="mb-3"
-                />
-                <VTextField
-                  v-model="editAccountForm.organization"
-                  label="Organisasi"
-                  class="mb-3"
-                />
-                <VTextField
-                  v-model="editAccountForm.phone"
-                  label="Nomor Telepon"
-                  class="mb-3"
-                />
-                <VTextField
-                  v-model="editAccountForm.address"
-                  label="Alamat"
-                  class="mb-3"
-                />
-                <VRow>
-                  <VCol cols="6">
-                    <VTextField
-                      v-model="editAccountForm.state"
-                      label="State"
-                      class="mb-3"
-                    />
-                  </VCol>
-                  <VCol cols="6">
-                    <VTextField
-                      v-model="editAccountForm.zipCode"
-                      label="Kode Pos"
-                      class="mb-3"
-                    />
-                  </VCol>
-                </VRow>
-                <VRow>
-                  <VCol cols="6">
-                    <VSelect
-                      v-model="editAccountForm.country"
-                      label="Country"
-                      :items="countries"
-                      class="mb-3"
-                    />
-                  </VCol>
-                  <VCol cols="6">
-                    <VSelect
-                      v-model="editAccountForm.language"
-                      label="Language"
-                      :items="languages"
-                      class="mb-3"
-                    />
-                  </VCol>
-                </VRow>
-                <VRow>
-                  <VCol cols="6">
-                    <VSelect
-                      v-model="editAccountForm.timezone"
-                      label="Timezone"
-                      :items="timezones"
-                      class="mb-3"
-                    />
-                  </VCol>
-                  <VCol cols="6">
-                    <VSelect
-                      v-model="editAccountForm.currency"
-                      label="Currency"
-                      :items="currencies"
-                      class="mb-3"
-                    />
-                  </VCol>
-                </VRow>
-                <div class="d-flex align-center gap-3 mb-3">
-                  <VChip
-                    :color="editAccountForm.isActive ? 'success' : 'error'"
-                    variant="tonal"
-                    size="small"
-                  >
-                    {{ editAccountForm.isActive ? 'Akun Aktif' : 'Akun Nonaktif' }}
-                  </VChip>
-                  <VBtn
-                    variant="tonal"
-                    :color="editAccountForm.isActive ? 'error' : 'success'"
-                    :prepend-icon="editAccountForm.isActive ? 'bx-power-off' : 'bx-check-circle'"
-                    :loading="deactivatingId === editAccountUser?.id"
-                    @click="toggleAccountActive"
-                  >
-                    {{ editAccountForm.isActive ? 'Nonaktifkan' : 'Aktifkan' }}
-                  </VBtn>
-                </div>
-                <VSelect
-                  v-model="editAccountForm.role"
-                  label="Role"
-                  :items="roleOptions"
-                  item-title="title"
-                  item-value="value"
-                  required
-                  class="mb-3"
-                />
+                {{ editAccountForm.isActive ? t('team.deactivate') : t('team.activate') }}
+              </VBtn>
+            </div>
 
-                <div class="d-flex justify-end gap-2">
-                  <VBtn
-                    variant="tonal"
-                    @click="showEditAccountDialog = false"
-                  >
-                    Batal
-                  </VBtn>
-                  <VBtn
-                    variant="tonal"
-                    color="primary"
-                    type="submit"
-                    :loading="editAccountLoading"
-                  >
-                    Simpan Perubahan
-                  </VBtn>
-                </div>
-              </VCol>
-            </VRow>
+            <div class="d-flex justify-end gap-2">
+              <VBtn
+                variant="tonal"
+                @click="showEditAccountDialog = false"
+              >
+                {{ t('common.cancel') }}
+              </VBtn>
+              <VBtn
+                variant="tonal"
+                color="primary"
+                type="submit"
+                :loading="editAccountLoading"
+              >
+                {{ t('team.saveChanges') }}
+              </VBtn>
+            </div>
           </VForm>
         </VCardText>
       </VCard>
@@ -710,12 +632,12 @@ onMounted(initializeUsers)
     >
       <VCard>
         <VCardTitle>
-          Ganti Password
+          {{ t('team.reset') }}
         </VCardTitle>
 
         <VCardText>
           <p class="mb-4">
-            Atur password baru untuk {{ passwordUser?.name }}.
+            {{ t('team.passwordInstruction', { name: passwordUser?.name }) }}
           </p>
           <VAlert
             v-if="passwordErrorMessage"
@@ -728,26 +650,26 @@ onMounted(initializeUsers)
           <VForm @submit.prevent="changeUserPassword">
             <VTextField
               v-model="passwordForm.password"
-              label="Password Baru"
+              :label="t('team.passwordNew')"
               type="password"
               autocomplete="new-password"
               required
               :rules="[
-                value => !!value || 'Password wajib diisi',
-                value => (value?.length ?? 0) >= 8 || 'Minimal 8 karakter',
+                value => !!value || t('team.passwordRequired'),
+                value => (value?.length ?? 0) >= 8 || t('team.passwordMin'),
               ]"
               :error-messages="passwordErrors.password"
               class="mb-3"
             />
             <VTextField
               v-model="passwordForm.passwordConfirmation"
-              label="Konfirmasi Password Baru"
+              :label="t('team.confirmPasswordNew')"
               type="password"
               autocomplete="new-password"
               required
               :rules="[
-                value => !!value || 'Konfirmasi password wajib diisi',
-                value => value === passwordForm.password || 'Password tidak cocok',
+                value => !!value || t('team.confirmationRequired'),
+                value => value === passwordForm.password || t('team.passwordMismatch'),
               ]"
               :error-messages="passwordErrors.password_confirmation"
               class="mb-3"
@@ -759,7 +681,7 @@ onMounted(initializeUsers)
                 :disabled="passwordLoading"
                 @click="showPasswordDialog = false"
               >
-                Batal
+                {{ t('common.cancel') }}
               </VBtn>
               <VBtn
                 variant="tonal"
@@ -767,7 +689,7 @@ onMounted(initializeUsers)
                 type="submit"
                 :loading="passwordLoading"
               >
-                Simpan Password
+                {{ t('team.resetPassword') }}
               </VBtn>
             </div>
           </VForm>

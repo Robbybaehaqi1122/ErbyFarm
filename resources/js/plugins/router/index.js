@@ -22,6 +22,9 @@ router.beforeEach(async to => {
   if (to.meta.guestOnly && auth.isAuthenticated)
     return { name: 'dashboard' }
 
+  if (to.meta.module && !auth.canAccessModule(to.meta.module, 'view'))
+    return { name: 'dashboard' }
+
   if (to.meta.roles?.length && !auth.hasRole(to.meta.roles))
     return { name: 'dashboard' }
 

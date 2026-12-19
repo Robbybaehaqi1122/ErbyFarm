@@ -6,7 +6,7 @@
 
 - `composer install`; `npm install` — postinstall runs `build:icons`, generating gitignored `resources/js/plugins/iconify/icons.css`.
 - `composer dev` — concurrently runs `php artisan serve`, queue listener, `pail`, and `npm run dev`. Or run `php artisan serve` + `npm run dev` separately.
-- `php artisan test` — PHPUnit forced to SQLite `:memory:` (`BCRYPT_ROUNDS=4`) despite `.env` MySQL. Single test: `php artisan test --filter=TestName`.
+- `php artisan test` — PHPUnit forced to SQLite `:memory:` (`BCRYPT_ROUNDS=4`). Run one test file with `php artisan test tests/Feature/LivestockTest.php`, or filter by test/class name with `php artisan test --filter=TestName`.
 - `./vendor/bin/pint` — PHP formatter, default Laravel preset; no `pint.json`.
 - `npm run build` — production Vite build (~40s). Must pass before considering a change complete.
 - **Avoid `npm run lint` after a build**: it is `eslint . --fix` and also scans `public/build`, producing hundreds of unrelated errors. Lint only changed files: `npx eslint <files> -c .eslintrc.cjs --fix`.
@@ -42,7 +42,7 @@ No CI workflows, no frontend tests, no pre-commit hooks. `README.md` is the stoc
 - Public registration is disabled. `POST /api/companies` creates a company and its first admin; only developer may use it. Company admins create staff with no `company_id` input; the server assigns their company. Developer user creation requires a selected `company_id`. Never allow regular user management to assign the `developer` role or change a user's company.
 - `/api/users` CRUD is admin/developer-only (`role:admin|developer` middleware); company admins may only access users in their company. Self-service `PUT /api/auth/profile` accepts account fields but **never role** (no self-escalation).
 - Account fields: organization, phone, address, state, zip_code, country, language, timezone, currency, avatar_url, is_active. `UpdateUserRequest` marks `name`/`email` `sometimes` so a status-only toggle can send just `is_active`.
-- Pengguna page Aksi dropdown is **Edit Account** + Hapus; role and the Aktifkan/Nonaktifkan toggle live inside the Edit Account dialog, not as separate menu items.
+- **Tim & Akses** manages company members, roles, active status, and password resets; the developer can filter accounts by company. Keep profile/contact settings in Account Settings, not the team-management dialog.
 - Account Settings and navbar avatar render the logged-in user. Avatar data URLs are written to `public/uploads/avatars` (not gitignored).
 
 Tests: real coverage is `tests/Feature/` (Auth, Finance, Health, Inventory, Livestock, Production, Report, Example). `tests/Unit/ExampleTest.php` is only the stock placeholder.
@@ -53,6 +53,8 @@ Tests: real coverage is `tests/Feature/` (Auth, Finance, Health, Inventory, Live
 - Routes `resources/js/plugins/router/routes.js`; guard in `plugins/router/index.js` calls `fetchUser()` on every navigation. To add a page: component in `resources/js/pages/`, route entry, link in `resources/js/layouts/components/NavItems.vue`.
 - `resources/js/services/http.js` wraps fetch + XSRF and exports `get`, `post`, `put`, `patch`, `delete`. Use `http.put` for `Route::put('users/{user}')` and `/api/auth/profile`; there is no axios instance. Auth state: `resources/js/stores/auth.js` (Pinia).
 - Aliases: `@` → `resources/js`, `@core`, `@layouts`, `@images` → `resources/images`, `@styles` → `resources/styles`. Never `@/assets/images` or `@/assets/styles`.
+- UI translations use `vue-i18n`, with Indonesian (`id`) and English (`en`) messages in `resources/js/locales/messages.js`. Keep translated headers/options reactive and persist signed-in users' preferences through `/api/auth/profile`.
+- Update both locale catalogs for UI copy. Use `t()` and computed values for headers/options/dialog labels so they refresh when the language changes; `resources/js/plugins/i18n.js` maps profile language values and `stores/auth.js` applies the saved preference.
 
 ### Conventions that differ from defaults
 
@@ -64,7 +66,7 @@ Tests: real coverage is `tests/Feature/` (Auth, Finance, Health, Inventory, Live
 
 ## Environment / data
 
-- `.env`: MySQL, database `erby_farm` (user `farm`). `.env.example` is still the Laravel SQLite default and `database/database.sqlite` does not exist.
+- `.env.example` is still the Laravel SQLite default and `database/database.sqlite` does not exist; keep local environment values private and do not read `.env` when not required.
 - `phpunit.xml` also uses array cache/session/mail, sync queue, and `APP_ENV=testing`.
 - Sail in `docker-compose.yml` (PHP 8.4, MySQL 8, Redis, Selenium, Mailpit). Local PHP is 8.2 (composer requires `^8.2`); `.nvmrc` = `lts/*`.
 - Use **npm**: `package-lock.json` is current, `pnpm-lock.yaml` is stale. `.npmrc` contains pnpm-only flags, so npm prints harmless "Unknown project config" warnings.

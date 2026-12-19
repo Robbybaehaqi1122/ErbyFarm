@@ -3,10 +3,13 @@
 import { ref, computed, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { http } from '@/services/http'
+import { useI18n } from 'vue-i18n'
 
 const auth = useAuthStore()
-const canManage = computed(() => auth.hasRole(['admin', 'developer', 'operator']))
-const canDelete = computed(() => auth.isAdmin)
+const { t, locale } = useI18n()
+const canCreate = computed(() => auth.canAccessModule('inventory', 'create'))
+const canUpdate = computed(() => auth.canAccessModule('inventory', 'update'))
+const canDelete = computed(() => auth.canAccessModule('inventory', 'delete'))
 
 // Dialog states
 const dialog = ref(false)
@@ -33,7 +36,8 @@ const itemsPerPage = ref(10)
 
 const editingId = ref(null)
 const deletingLabel = ref('')
-const dialogTitle = ref('Tambah Barang')
+const dialogTitleKey = ref('inventory.add')
+const dialogTitle = computed(() => t(dialogTitleKey.value))
 
 const defaultFilters = () => ({
   search: '',
@@ -53,36 +57,43 @@ const emptyForm = () => ({
 
 const form = ref(emptyForm())
 
-const categoryMeta = {
-  pakan: { label: 'Pakan', icon: 'bx-bowl-hot', color: 'primary' },
-  obat: { label: 'Obat', icon: 'bx-plus-medical', color: 'info' },
-  vitamin: { label: 'Vitamin', icon: 'bx-capsule', color: 'success' },
-  perlengkapan: { label: 'Perlengkapan', icon: 'bx-wrench', color: 'warning' },
-}
-
-const statusMeta = {
-  out: { label: 'Stok Habis', icon: 'bx-x-circle', color: 'error' },
-  low: { label: 'Stok Menipis', icon: 'bx-error-circle', color: 'warning' },
-  safe: { label: 'Aman', icon: 'bx-check-circle', color: 'success' },
-}
-
-const categoryOptions = Object.entries(categoryMeta).map(([value, meta]) => ({
-  value,
-  title: meta.label,
+const categoryMeta = computed(() => ({
+  pakan: { label: t('inventory.categories.feed'), icon: 'bx-bowl-hot', color: 'primary' },
+  obat: { label: t('inventory.categories.medicine'), icon: 'bx-plus-medical', color: 'info' },
+  vitamin: { label: t('inventory.categories.vitamin'), icon: 'bx-capsule', color: 'success' },
+  perlengkapan: { label: t('inventory.categories.supplies'), icon: 'bx-wrench', color: 'warning' },
 }))
 
-const statusOptions = [
-  { value: null, title: 'Semua Status' },
-  { value: 'low', title: 'Stok Menipis' },
-  { value: 'out', title: 'Stok Habis' },
-  { value: 'safe', title: 'Aman' },
-]
+const statusMeta = computed(() => ({
+  out: { label: t('inventory.statuses.out'), icon: 'bx-x-circle', color: 'error' },
+  low: { label: t('inventory.statuses.low'), icon: 'bx-error-circle', color: 'warning' },
+  safe: { label: t('inventory.statuses.safe'), icon: 'bx-check-circle', color: 'success' },
+}))
 
-const unitOptions = ['kg', 'sak', 'botol', 'pack', 'pcs', 'liter']
+const categoryOptions = computed(() => Object.entries(categoryMeta.value).map(([value, meta]) => ({
+  value,
+  title: meta.label,
+})))
 
-const categoryLabel = value => categoryMeta[value]?.label ?? value ?? '-'
-const categoryColor = value => categoryMeta[value]?.color ?? 'secondary'
-const categoryIcon = value => categoryMeta[value]?.icon ?? 'bx-package'
+const statusOptions = computed(() => [
+  { value: null, title: t('inventory.allStatus') },
+  { value: 'low', title: t('inventory.statuses.low') },
+  { value: 'out', title: t('inventory.statuses.out') },
+  { value: 'safe', title: t('inventory.statuses.safe') },
+])
+
+const unitOptions = computed(() => [
+  { value: 'kg', title: t('inventory.units.kg') },
+  { value: 'sak', title: t('inventory.units.sack') },
+  { value: 'botol', title: t('inventory.units.bottle') },
+  { value: 'pack', title: t('inventory.units.pack') },
+  { value: 'pcs', title: t('inventory.units.piece') },
+  { value: 'liter', title: t('inventory.units.liter') },
+])
+
+const categoryLabel = value => categoryMeta.value[value]?.label ?? value ?? '-'
+const categoryColor = value => categoryMeta.value[value]?.color ?? 'secondary'
+const categoryIcon = value => categoryMeta.value[value]?.icon ?? 'bx-package'
 
 const itemStatus = item => {
   const stock = Number(item.stock_quantity ?? 0)
@@ -98,22 +109,22 @@ const itemStatus = item => {
   return 'safe'
 }
 
-const statusLabel = item => statusMeta[itemStatus(item)]?.label ?? '-'
-const statusColor = item => statusMeta[itemStatus(item)]?.color ?? 'secondary'
-const statusIcon = item => statusMeta[itemStatus(item)]?.icon ?? 'bx-check-circle'
+const statusLabel = item => statusMeta.value[itemStatus(item)]?.label ?? '-'
+const statusColor = item => statusMeta.value[itemStatus(item)]?.color ?? 'secondary'
+const statusIcon = item => statusMeta.value[itemStatus(item)]?.icon ?? 'bx-check-circle'
 
-const headers = [
-  { title: 'Nama Barang', key: 'item_name', align: 'start' },
-  { title: 'Kategori', key: 'category', align: 'start', sortable: false },
-  { title: 'Stok Saat Ini', key: 'stock_quantity', align: 'end' },
-  { title: 'Stok Minimal', key: 'minimum_stock', align: 'end' },
-  { title: 'Status', key: 'status', align: 'center', sortable: false },
-  { title: 'Aksi', key: 'actions', align: 'center', sortable: false },
-]
+const headers = computed(() => [
+  { title: t('inventory.item'), key: 'item_name', align: 'start' },
+  { title: t('inventory.category'), key: 'category', align: 'start', sortable: false },
+  { title: t('inventory.currentStock'), key: 'stock_quantity', align: 'end' },
+  { title: t('inventory.minimumStock'), key: 'minimum_stock', align: 'end' },
+  { title: t('inventory.status'), key: 'status', align: 'center', sortable: false },
+  { title: t('common.actions'), key: 'actions', align: 'center', sortable: false },
+])
 
-const formatNumber = value => Number(value ?? 0).toLocaleString('id-ID')
+const formatNumber = value => Number(value ?? 0).toLocaleString(locale.value === 'id' ? 'id-ID' : 'en-US')
 
-const formatQuantity = value => Number(value ?? 0).toLocaleString('id-ID', {
+const formatQuantity = value => Number(value ?? 0).toLocaleString(locale.value === 'id' ? 'id-ID' : 'en-US', {
   maximumFractionDigits: 2,
 })
 
@@ -187,7 +198,7 @@ const onOptionsChange = options => {
 
 const openCreateDialog = () => {
   editingId.value = null
-  dialogTitle.value = 'Tambah Barang'
+  dialogTitleKey.value = 'inventory.add'
   formError.value = ''
   form.value = emptyForm()
   dialog.value = true
@@ -195,7 +206,7 @@ const openCreateDialog = () => {
 
 const openEditDialog = item => {
   editingId.value = item.id
-  dialogTitle.value = 'Edit Barang'
+  dialogTitleKey.value = 'inventory.edit'
   formError.value = ''
   form.value = {
     item_name: item.item_name,
@@ -211,13 +222,13 @@ const saveItem = async () => {
   formError.value = ''
 
   if (!form.value.item_name.trim() || !form.value.unit.trim()) {
-    formError.value = 'Nama barang dan satuan wajib diisi.'
+    formError.value = t('inventory.required')
 
     return
   }
 
   if (Number(form.value.stock_quantity ?? 0) < 0 || Number(form.value.minimum_stock ?? 0) < 0) {
-    formError.value = 'Jumlah stok tidak boleh negatif.'
+    formError.value = t('inventory.negativeStock')
 
     return
   }
@@ -243,7 +254,7 @@ const saveItem = async () => {
   } catch (error) {
     const firstError = Object.values(error.errors ?? {})[0]?.[0]
 
-    formError.value = firstError ?? error.data?.message ?? 'Gagal menyimpan data'
+    formError.value = firstError ?? error.data?.message ?? t('inventory.saveFailed')
   } finally {
     dialogLoading.value = false
   }
@@ -267,7 +278,7 @@ const deleteItem = async () => {
 
     await fetchItems()
   } catch (error) {
-    alert(error.data?.message ?? 'Gagal menghapus data')
+    alert(error.data?.message ?? t('inventory.deleteFailed'))
   } finally {
     deleteLoading.value = false
   }
@@ -281,21 +292,21 @@ onMounted(fetchItems)
     <div class="d-flex align-center justify-space-between mb-6">
       <div>
         <h1 class="text-h5 font-weight-semibold">
-          Manajemen Stok
+          {{ t('inventory.title') }}
         </h1>
         <p class="text-body-2 text-medium-emphasis mb-0">
-          Pantau persediaan pakan, obat, vitamin, dan perlengkapan gudang.
+          {{ t('inventory.description') }}
         </p>
       </div>
 
       <VBtn
-        v-if="canManage"
+        v-if="canCreate"
         color="primary"
         variant="tonal"
         prepend-icon="bx-plus"
         @click="openCreateDialog"
       >
-        Tambah Barang
+        {{ t('inventory.add') }}
       </VBtn>
     </div>
 
@@ -307,9 +318,7 @@ onMounted(fetchItems)
     >
       <div class="d-flex align-center flex-wrap gap-4">
         <span>
-          <strong>{{ formatNumber(summary.low_stock_items) }} barang menipis</strong>
-          dan <strong>{{ formatNumber(summary.out_of_stock_items) }} barang habis</strong>.
-          Segera lakukan pengadaan ulang.
+          {{ t('inventory.lowAlert', { low: formatNumber(summary.low_stock_items), out: formatNumber(summary.out_of_stock_items) }) }}
         </span>
         <VBtn
           size="small"
@@ -317,7 +326,7 @@ onMounted(fetchItems)
           color="warning"
           @click="showLowStock"
         >
-          Lihat stok menipis
+          {{ t('inventory.seeLowStock') }}
         </VBtn>
       </div>
     </VAlert>
@@ -342,13 +351,13 @@ onMounted(fetchItems)
             </VAvatar>
             <div>
               <div class="text-caption text-medium-emphasis">
-                Total Barang
+                {{ t('inventory.totalItems') }}
               </div>
               <div class="text-h5 font-weight-semibold">
                 {{ formatNumber(summary.total_items) }}
               </div>
               <div class="text-caption text-medium-emphasis">
-                item di gudang
+                {{ t('inventory.itemsInWarehouse') }}
               </div>
             </div>
           </VCardText>
@@ -374,13 +383,13 @@ onMounted(fetchItems)
             </VAvatar>
             <div>
               <div class="text-caption text-medium-emphasis">
-                Stok Menipis
+                {{ t('inventory.lowStock') }}
               </div>
               <div class="text-h5 font-weight-semibold">
                 {{ formatNumber(summary.low_stock_items) }}
               </div>
               <div class="text-caption text-medium-emphasis">
-                di bawah batas minimal
+                {{ t('inventory.belowMinimum') }}
               </div>
             </div>
           </VCardText>
@@ -406,13 +415,13 @@ onMounted(fetchItems)
             </VAvatar>
             <div>
               <div class="text-caption text-medium-emphasis">
-                Stok Habis
+                {{ t('inventory.outOfStock') }}
               </div>
               <div class="text-h5 font-weight-semibold">
                 {{ formatNumber(summary.out_of_stock_items) }}
               </div>
               <div class="text-caption text-medium-emphasis">
-                perlu pengadaan
+                {{ t('inventory.reorderNeeded') }}
               </div>
             </div>
           </VCardText>
@@ -438,13 +447,13 @@ onMounted(fetchItems)
             </VAvatar>
             <div>
               <div class="text-caption text-medium-emphasis">
-                Kategori Barang
+                {{ t('inventory.categoryCount') }}
               </div>
               <div class="text-h5 font-weight-semibold">
                 {{ formatNumber(summary.category_count) }}
               </div>
               <div class="text-caption text-medium-emphasis">
-                jenis kategori
+                {{ t('inventory.categoryTypes') }}
               </div>
             </div>
           </VCardText>
@@ -461,7 +470,7 @@ onMounted(fetchItems)
           >
             <VTextField
               v-model="filters.search"
-              label="Cari nama barang"
+              :label="t('inventory.search')"
               prepend-inner-icon="bx-search"
               density="compact"
               hide-details
@@ -480,7 +489,7 @@ onMounted(fetchItems)
               :items="categoryOptions"
               item-title="title"
               item-value="value"
-              label="Semua Kategori"
+              :label="t('inventory.allCategories')"
               density="compact"
               hide-details
               clearable
@@ -497,7 +506,7 @@ onMounted(fetchItems)
               :items="statusOptions"
               item-title="title"
               item-value="value"
-              label="Status Stok"
+              :label="t('inventory.status')"
               density="compact"
               hide-details
               clearable
@@ -513,7 +522,7 @@ onMounted(fetchItems)
               icon
               variant="text"
               color="medium-emphasis"
-              title="Reset filter"
+              :title="t('common.resetFilter')"
               @click="resetFilters"
             >
               <VIcon icon="bx-reset" />
@@ -524,7 +533,7 @@ onMounted(fetchItems)
               :loading="loading"
               @click="applyFilters"
             >
-              Filter
+              {{ t('inventory.filter') }}
             </VBtn>
           </VCol>
         </VRow>
@@ -533,13 +542,13 @@ onMounted(fetchItems)
 
     <VCard>
       <VCardTitle class="d-flex align-center justify-space-between">
-        <span>Daftar Stok Gudang</span>
+        <span>{{ t('inventory.stockList') }}</span>
         <VChip
           size="small"
           variant="tonal"
           color="primary"
         >
-          {{ formatNumber(totalItems) }} barang
+          {{ formatNumber(totalItems) }} {{ t('inventory.items') }}
         </VChip>
       </VCardTitle>
 
@@ -609,7 +618,7 @@ onMounted(fetchItems)
         <template #item.actions="{ item }">
           <div class="d-flex justify-center gap-2">
             <VBtn
-              v-if="canManage"
+              v-if="canUpdate"
               icon
               size="small"
               variant="outlined"
@@ -639,17 +648,17 @@ onMounted(fetchItems)
               color="light-gray"
             />
             <div class="text-subtitle-1 text-medium-emphasis mt-4">
-              Belum ada barang pada filter ini.
+              {{ t('inventory.noFilteredItems') }}
             </div>
             <VBtn
-              v-if="canManage"
+              v-if="canCreate"
               color="primary"
               variant="tonal"
               prepend-icon="bx-plus"
               class="mt-4"
               @click="openCreateDialog"
             >
-              Tambah Barang Pertama
+              {{ t('inventory.addFirst') }}
             </VBtn>
           </div>
         </template>
@@ -677,8 +686,8 @@ onMounted(fetchItems)
 
           <VTextField
             v-model="form.item_name"
-            label="Nama Barang"
-            placeholder="Misal: Pakan Layer BR-1"
+            :label="t('inventory.item')"
+            :placeholder="t('inventory.itemPlaceholder')"
             autofocus
             required
           />
@@ -688,7 +697,7 @@ onMounted(fetchItems)
             :items="categoryOptions"
             item-title="title"
             item-value="value"
-            label="Kategori"
+            :label="t('inventory.category')"
             class="mt-2"
             required
           />
@@ -697,11 +706,11 @@ onMounted(fetchItems)
             <VCol cols="8">
               <VTextField
                 v-model="form.stock_quantity"
-                label="Stok Saat Ini"
+                :label="t('inventory.currentStockLabel')"
                 type="number"
                 min="0"
                 step="0.01"
-                placeholder="Misal: 25"
+                :placeholder="t('inventory.stockPlaceholder')"
               />
             </VCol>
 
@@ -709,7 +718,9 @@ onMounted(fetchItems)
               <VSelect
                 v-model="form.unit"
                 :items="unitOptions"
-                label="Satuan"
+                item-title="title"
+                item-value="value"
+                :label="t('inventory.unit')"
                 required
               />
             </VCol>
@@ -717,11 +728,11 @@ onMounted(fetchItems)
 
           <VTextField
             v-model="form.minimum_stock"
-            label="Stok Minimal"
+            :label="t('inventory.minimumStockLabel')"
             type="number"
             min="0"
             step="0.01"
-            hint="Peringatan muncul saat stok menyentuh atau di bawah angka ini."
+            :hint="t('inventory.minimumHint')"
             persistent-hint
           />
         </VCardText>
@@ -732,14 +743,14 @@ onMounted(fetchItems)
             variant="text"
             @click="dialog = false"
           >
-            Batal
+            {{ t('common.cancel') }}
           </VBtn>
           <VBtn
             color="primary"
             :loading="dialogLoading"
             @click="saveItem"
           >
-            Simpan
+            {{ t('common.save') }}
           </VBtn>
         </VCardActions>
       </VCard>
@@ -751,9 +762,9 @@ onMounted(fetchItems)
       max-width="400"
     >
       <VCard>
-        <VCardTitle>Hapus Barang?</VCardTitle>
+        <VCardTitle>{{ t('inventory.deleteTitle') }}</VCardTitle>
         <VCardText>
-          Barang <strong>{{ deletingLabel }}</strong> akan dihapus permanen dari gudang.
+          {{ t('inventory.deleteMessage', { name: deletingLabel }) }}
         </VCardText>
         <VCardActions>
           <VSpacer />
@@ -761,14 +772,14 @@ onMounted(fetchItems)
             variant="text"
             @click="deleteDialog = false"
           >
-            Batal
+            {{ t('common.cancel') }}
           </VBtn>
           <VBtn
             color="error"
             :loading="deleteLoading"
             @click="deleteItem"
           >
-            Hapus
+            {{ t('common.delete') }}
           </VBtn>
         </VCardActions>
       </VCard>

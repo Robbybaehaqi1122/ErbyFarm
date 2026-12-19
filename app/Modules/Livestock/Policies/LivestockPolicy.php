@@ -12,7 +12,7 @@ class LivestockPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->hasRole(['admin', 'developer', 'operator', 'viewer']);
+        return $user->canAccessModule('livestock', 'view');
     }
 
     /**
@@ -20,7 +20,7 @@ class LivestockPolicy
      */
     public function create(User $user): bool
     {
-        return $user->company_id !== null && $user->hasRole(['admin', 'developer', 'operator']);
+        return $user->company_id !== null && $user->canAccessModule('livestock', 'create');
     }
 
     /**
@@ -29,7 +29,7 @@ class LivestockPolicy
     public function view(User $user, Livestock $livestock): bool
     {
         return $user->canAccessCompany($livestock->company_id)
-            && $user->hasRole(['admin', 'developer', 'operator', 'viewer']);
+            && $user->canAccessModule('livestock', 'view');
     }
 
     /**
@@ -38,7 +38,7 @@ class LivestockPolicy
     public function update(User $user, Livestock $livestock): bool
     {
         return $user->canAccessCompany($livestock->company_id)
-            && $user->hasRole(['admin', 'developer', 'operator']);
+            && $user->canAccessModule('livestock', 'update');
     }
 
     /**
@@ -47,6 +47,6 @@ class LivestockPolicy
     public function delete(User $user, Livestock $livestock): bool
     {
         return $user->canAccessCompany($livestock->company_id)
-            && $user->hasRole(['admin', 'developer']);
+            && $user->canAccessModule('livestock', 'delete');
     }
 }

@@ -2,9 +2,13 @@
 import { ref, computed, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { http } from '@/services/http'
+import { useI18n } from 'vue-i18n'
 
 const auth = useAuthStore()
-const canManage = computed(() => auth.hasRole(['admin', 'developer', 'operator']))
+const { t } = useI18n()
+const canCreate = computed(() => auth.canAccessModule('farms', 'create'))
+const canUpdate = computed(() => auth.canAccessModule('farms', 'update'))
+const canDelete = computed(() => auth.canAccessModule('farms', 'delete'))
 
 // Dialog states
 const dialog = ref(false)
@@ -16,7 +20,8 @@ const deleteLoading = ref(false)
 // Table data
 const farms = ref([])
 const editingId = ref(null)
-const dialogTitle = ref('Tambah Kandang')
+const dialogTitleKey = ref('farm.add')
+const dialogTitle = computed(() => t(dialogTitleKey.value))
 
 const form = ref({
   id: null,
@@ -26,11 +31,11 @@ const form = ref({
   notes: '',
 })
 
-const statusOptions = [
-  { value: 'active', label: 'Aktif' },
-  { value: 'maintenance', label: 'Maintenance' },
-  { value: 'inactive', label: 'Tidak Aktif' },
-]
+const statusOptions = computed(() => [
+  { value: 'active', label: t('farm.active') },
+  { value: 'maintenance', label: t('farm.maintenance') },
+  { value: 'inactive', label: t('farm.inactive') },
+])
 
 const statusColors = {
   active: 'success',
@@ -38,12 +43,12 @@ const statusColors = {
   inactive: 'error',
 }
 
-const headers = [
-  { title: 'Nama Kandang', key: 'name', align: 'start' },
-  { title: 'Kapasitas', key: 'capacity', align: 'center' },
-  { title: 'Status', key: 'status', align: 'center' },
-  { title: 'Aksi', key: 'actions', align: 'center', sortable: false },
-]
+const headers = computed(() => [
+  { title: t('farm.name'), key: 'name', align: 'start' },
+  { title: t('farm.capacityHeader'), key: 'capacity', align: 'center' },
+  { title: t('farm.status'), key: 'status', align: 'center' },
+  { title: t('common.actions'), key: 'actions', align: 'center', sortable: false },
+])
 
 const fetchFarms = async () => {
   loading.value = true
@@ -60,14 +65,14 @@ const fetchFarms = async () => {
 
 const openCreateDialog = () => {
   editingId.value = null
-  dialogTitle.value = 'Tambah Kandang'
+  dialogTitleKey.value = 'farm.add'
   form.value = { id: null, name: '', capacity: '', status: 'active', notes: '' }
   dialog.value = true
 }
 
 const openEditDialog = farm => {
   editingId.value = farm.id
-  dialogTitle.value = 'Edit Kandang'
+  dialogTitleKey.value = 'farm.edit'
   form.value = { ...farm }
   dialog.value = true
 }
@@ -92,7 +97,7 @@ const saveFarm = async () => {
     await fetchFarms()
   } catch (error) {
     console.error(error)
-    alert(error.data?.message ?? 'Gagal menyimpan data')
+    alert(error.data?.message ?? t('farm.saveFailed'))
   } finally {
     dialogLoading.value = false
   }
@@ -111,7 +116,7 @@ const deleteFarm = async () => {
     await fetchFarms()
   } catch (error) {
     console.error(error)
-    alert(error.data?.message ?? 'Gagal menghapus data')
+    alert(error.data?.message ?? t('farm.deleteFailed'))
   } finally {
     deleteLoading.value = false
   }
@@ -125,21 +130,21 @@ onMounted(() => fetchFarms())
     <div class="d-flex align-center justify-space-between mb-6">
       <div>
         <h1 class="text-h5 font-weight-semibold">
-          Kandang
+          {{ t('farm.title') }}
         </h1>
         <p class="text-body-2 text-medium-emphasis mb-0">
-          Kelola data kandang ayam petelur.
+          {{ t('farm.description') }}
         </p>
       </div>
 
       <VBtn
-        v-if="canManage"
+        v-if="canCreate"
         color="primary"
         variant="tonal"
         prepend-icon="bx-plus"
         @click="openCreateDialog"
       >
-        Tambah Kandang
+        {{ t('farm.add') }}
       </VBtn>
     </div>
 
@@ -158,7 +163,7 @@ onMounted(() => fetchFarms())
         </template>
 
         <template #item.capacity="{ item }">
-          <span class="text-center">{{ item.capacity }}</span> ekor
+          <span class="text-center">{{ item.capacity }}</span> {{ t('farm.capacityUnit') }}
         </template>
 
         <template #item.status="{ item }">
@@ -167,14 +172,14 @@ onMounted(() => fetchFarms())
             size="small"
             variant="tonal"
           >
-            {{ { active: 'Aktif', maintenance: 'Maintenance', inactive: 'Tidak Aktif' }[item.status] }}
+            {{ t(`farm.${item.status === 'active' ? 'active' : item.status === 'maintenance' ? 'maintenance' : 'inactive'}`) }}
           </VChip>
         </template>
 
         <template #item.actions="{ item }">
           <div class="d-flex justify-center gap-2">
             <VBtn
-              v-if="canManage"
+              v-if="canUpdate"
               icon
               size="small"
               variant="outlined"
@@ -184,7 +189,7 @@ onMounted(() => fetchFarms())
               <VIcon icon="bx-pencil" />
             </VBtn>
             <VBtn
-              v-if="canManage"
+              v-if="canDelete"
               icon
               size="small"
               variant="outlined"
@@ -204,17 +209,17 @@ onMounted(() => fetchFarms())
               color="light-gray"
             />
             <div class="text-subtitle-1 text-medium-emphasis mt-4">
-              Belum ada data kandang.
+              {{ t('farm.noData') }}
             </div>
             <VBtn
-              v-if="canManage"
+              v-if="canCreate"
               color="primary"
               variant="tonal"
               prepend-icon="bx-plus"
               class="mt-4"
               @click="openCreateDialog"
             >
-              Tambah Kandang Pertama
+              {{ t('farm.addFirst') }}
             </VBtn>
           </div>
         </template>
@@ -232,16 +237,16 @@ onMounted(() => fetchFarms())
         <VCardText>
           <VTextField
             v-model="form.name"
-            label="Nama Kandang"
-            placeholder="Misal: Kandang A1"
+            :label="t('farm.name')"
+            :placeholder="t('farm.namePlaceholder')"
             required
             autofocus
           />
           <VTextField
             v-model="form.capacity"
-            label="Kapasitas Maksimal"
+            :label="t('farm.capacity')"
             type="number"
-            placeholder="Misal: 5000"
+            :placeholder="t('farm.capacityPlaceholder')"
             required
           />
           <VSelect
@@ -249,13 +254,13 @@ onMounted(() => fetchFarms())
             :items="statusOptions"
             item-title="label"
             item-value="value"
-            label="Status"
+            :label="t('farm.status')"
             required
           />
           <VTextarea
             v-model="form.notes"
-            label="Catatan"
-            placeholder="Catatan tambahan tentang kandang ini"
+            :label="t('farm.notes')"
+            :placeholder="t('farm.notesPlaceholder')"
             rows="3"
           />
         </VCardText>
@@ -266,14 +271,14 @@ onMounted(() => fetchFarms())
             variant="text"
             @click="dialog = false"
           >
-            Batal
+            {{ t('common.cancel') }}
           </VBtn>
           <VBtn
             color="primary"
             :loading="dialogLoading"
             @click="saveFarm"
           >
-            Simpan
+            {{ t('common.save') }}
           </VBtn>
         </VCardActions>
       </VCard>
@@ -285,9 +290,9 @@ onMounted(() => fetchFarms())
       max-width="400"
     >
       <VCard>
-        <VCardTitle>Hapus Kandang?</VCardTitle>
+        <VCardTitle>{{ t('farm.deleteTitle') }}</VCardTitle>
         <VCardText>
-          Data kandang akan dihapus secara permanen. Tindakan ini tidak dapat dibatalkan.
+          {{ t('farm.deleteMessage') }}
         </VCardText>
         <VCardActions>
           <VSpacer />
@@ -295,14 +300,14 @@ onMounted(() => fetchFarms())
             variant="text"
             @click="deleteDialog = false"
           >
-            Batal
+            {{ t('common.cancel') }}
           </VBtn>
           <VBtn
             color="error"
             :loading="deleteLoading"
             @click="deleteFarm"
           >
-            Hapus
+            {{ t('common.delete') }}
           </VBtn>
         </VCardActions>
       </VCard>

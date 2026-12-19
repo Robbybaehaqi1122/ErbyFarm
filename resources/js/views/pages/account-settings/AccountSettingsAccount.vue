@@ -2,9 +2,11 @@
 import { http } from '@/services/http'
 import { useAuthStore } from '@/stores/auth'
 import { userProfileOptions } from '@/utils/userProfileOptions'
+import { useI18n } from 'vue-i18n'
 import avatar1 from '@images/avatars/avatar-1.png'
 
 const auth = useAuthStore()
+const { t } = useI18n()
 const refInputEl = ref()
 const form = ref({})
 const savedUser = ref(null)
@@ -16,17 +18,17 @@ const errorMessage = ref('')
 const showSnackbar = ref(false)
 const snackbarMessage = ref('')
 
-const roleLabels = {
-  developer: 'Superadmin / Developer',
-  admin: 'Admin / Owner',
-  operator: 'Operator Kandang',
-  viewer: 'Viewer / Staff',
-}
-
 const roleLabel = computed(() => {
   const role = auth.user?.roles?.[0]
 
-  return role ? roleLabels[role] ?? role : 'Member'
+  const labels = {
+    developer: t('profile.developer'),
+    admin: t('profile.admin'),
+    operator: t('profile.operator'),
+    viewer: t('profile.viewer'),
+  }
+
+  return role ? labels[role] ?? role : t('profile.member')
 })
 
 const avatarSrc = computed(() => form.value.avatarUrl || avatar1)
@@ -66,7 +68,7 @@ function changeAvatar(event) {
     return
 
   if (file.size > 800 * 1024) {
-    errorMessage.value = 'Ukuran gambar maksimal 800 KB.'
+    errorMessage.value = t('accountSettings.imageTooLarge')
 
     return
   }
@@ -108,10 +110,10 @@ async function saveProfile() {
 
     auth.user = response.user
     fillForm(response.user)
-    notifySuccess('Profil berhasil disimpan.')
+    notifySuccess(t('accountSettings.saved'))
   }
   catch (error) {
-    errorMessage.value = error.data?.message ?? 'Gagal menyimpan profil.'
+    errorMessage.value = error.data?.message ?? t('accountSettings.saveFailed')
   }
   finally {
     saving.value = false
@@ -128,10 +130,10 @@ async function deactivateAccount() {
     auth.user = response.user
     fillForm(response.user)
     confirmDeactivate.value = false
-    notifySuccess('Akun berhasil dinonaktifkan.')
+    notifySuccess(t('accountSettings.deactivated'))
   }
   catch (error) {
-    errorMessage.value = error.data?.message ?? 'Gagal menonaktifkan akun.'
+    errorMessage.value = error.data?.message ?? t('accountSettings.deactivateFailed')
   }
   finally {
     deactivating.value = false
@@ -143,7 +145,7 @@ onMounted(async () => {
     await auth.fetchUser({ force: true })
 
     if (!auth.user) {
-      errorMessage.value = 'Data akun tidak dapat dimuat. Silakan login ulang.'
+      errorMessage.value = t('accountSettings.unavailable')
 
       return
     }
@@ -177,7 +179,7 @@ watch(() => auth.user, user => {
         {{ errorMessage }}
       </VAlert>
 
-      <VCard title="Account Details">
+      <VCard :title="t('accountSettings.details')">
         <VCardText class="d-flex flex-wrap align-center gap-6">
           <!-- 👉 Avatar -->
           <VAvatar
@@ -198,7 +200,7 @@ watch(() => auth.user, user => {
                   icon="bx-cloud-upload"
                   class="d-sm-none"
                 />
-                <span class="d-none d-sm-block">Upload new photo</span>
+                <span class="d-none d-sm-block">{{ t('accountSettings.uploadPhoto') }}</span>
               </VBtn>
 
               <input
@@ -217,7 +219,7 @@ watch(() => auth.user, user => {
                 :disabled="loadingProfile || !savedUser"
                 @click="resetAvatar"
               >
-                <span class="d-none d-sm-block">Reset</span>
+                <span class="d-none d-sm-block">{{ t('accountSettings.reset') }}</span>
                 <VIcon
                   icon="bx-refresh"
                   class="d-sm-none"
@@ -226,7 +228,7 @@ watch(() => auth.user, user => {
             </div>
 
             <p class="text-body-1 mb-0">
-              Allowed JPG, GIF or PNG. Max size of 800K
+              {{ t('accountSettings.photoHelp') }}
             </p>
           </form>
         </VCardText>
@@ -239,7 +241,7 @@ watch(() => auth.user, user => {
             color="primary"
           />
           <p class="text-body-2 text-medium-emphasis mt-4 mb-0">
-            Memuat data akun...
+            {{ t('accountSettings.loading') }}
           </p>
         </VCardText>
 
@@ -253,7 +255,7 @@ watch(() => auth.user, user => {
               >
                 <VTextField
                   v-model="form.name"
-                  label="Nama Lengkap"
+                  :label="t('accountSettings.fullName')"
                   required
                 />
               </VCol>
@@ -265,7 +267,7 @@ watch(() => auth.user, user => {
               >
                 <VTextField
                   v-model="form.email"
-                  label="E-mail"
+                  :label="t('accountSettings.email')"
                   type="email"
                   required
                 />
@@ -278,9 +280,9 @@ watch(() => auth.user, user => {
               >
                 <VTextField
                   :model-value="roleLabel"
-                  label="Role"
+                  :label="t('accountSettings.role')"
                   readonly
-                  hint="Role diubah oleh admin di menu Pengguna"
+                  :hint="t('accountSettings.roleHint')"
                   persistent-hint
                 />
               </VCol>
@@ -291,8 +293,8 @@ watch(() => auth.user, user => {
                 md="6"
               >
                 <VTextField
-                  :model-value="form.isActive ? 'Aktif' : 'Nonaktif'"
-                  label="Status Akun"
+                  :model-value="form.isActive ? t('accountSettings.active') : t('accountSettings.inactive')"
+                  :label="t('accountSettings.status')"
                   readonly
                 />
               </VCol>
@@ -304,7 +306,7 @@ watch(() => auth.user, user => {
               >
                 <VTextField
                   v-model="form.organization"
-                  label="Organization"
+                  :label="t('accountSettings.organization')"
                 />
               </VCol>
 
@@ -315,7 +317,7 @@ watch(() => auth.user, user => {
               >
                 <VTextField
                   v-model="form.phone"
-                  label="Phone Number"
+                  :label="t('accountSettings.phone')"
                 />
               </VCol>
 
@@ -326,7 +328,7 @@ watch(() => auth.user, user => {
               >
                 <VTextField
                   v-model="form.address"
-                  label="Address"
+                  :label="t('accountSettings.address')"
                 />
               </VCol>
 
@@ -337,7 +339,7 @@ watch(() => auth.user, user => {
               >
                 <VTextField
                   v-model="form.state"
-                  label="State"
+                  :label="t('accountSettings.state')"
                 />
               </VCol>
 
@@ -348,7 +350,7 @@ watch(() => auth.user, user => {
               >
                 <VTextField
                   v-model="form.zipCode"
-                  label="Zip Code"
+                  :label="t('accountSettings.zipCode')"
                 />
               </VCol>
 
@@ -359,7 +361,7 @@ watch(() => auth.user, user => {
               >
                 <VSelect
                   v-model="form.country"
-                  label="Country"
+                  :label="t('accountSettings.country')"
                   :items="countries"
                 />
               </VCol>
@@ -371,7 +373,7 @@ watch(() => auth.user, user => {
               >
                 <VSelect
                   v-model="form.language"
-                  label="Language"
+                  :label="t('accountSettings.language')"
                   :items="languages"
                 />
               </VCol>
@@ -383,7 +385,7 @@ watch(() => auth.user, user => {
               >
                 <VSelect
                   v-model="form.timezone"
-                  label="Timezone"
+                  :label="t('accountSettings.timezone')"
                   :items="timezones"
                   :menu-props="{ maxHeight: 200 }"
                 />
@@ -396,7 +398,7 @@ watch(() => auth.user, user => {
               >
                 <VSelect
                   v-model="form.currency"
-                  label="Currency"
+                  :label="t('accountSettings.currency')"
                   :items="currencies"
                   :menu-props="{ maxHeight: 200 }"
                 />
@@ -413,7 +415,7 @@ watch(() => auth.user, user => {
                   :loading="saving"
                   :disabled="!savedUser"
                 >
-                  Save changes
+                  {{ t('accountSettings.saveChanges') }}
                 </VBtn>
 
                 <VBtn
@@ -423,7 +425,7 @@ watch(() => auth.user, user => {
                   :disabled="!savedUser"
                   @click.prevent="resetForm"
                 >
-                  Reset
+                  {{ t('accountSettings.reset') }}
                 </VBtn>
               </VCol>
             </VRow>
@@ -434,12 +436,12 @@ watch(() => auth.user, user => {
 
     <VCol cols="12">
       <!-- 👉 Deactivate Account -->
-      <VCard title="Deactivate Account">
+      <VCard :title="t('accountSettings.deactivateTitle')">
         <VCardText>
           <div>
             <VCheckbox
               v-model="confirmDeactivate"
-              label="I confirm my account deactivation"
+              :label="t('accountSettings.confirmDeactivate')"
             />
           </div>
 
@@ -450,7 +452,7 @@ watch(() => auth.user, user => {
             :loading="deactivating"
             @click="deactivateAccount"
           >
-            Deactivate Account
+            {{ t('accountSettings.deactivate') }}
           </VBtn>
         </VCardText>
       </VCard>

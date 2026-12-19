@@ -1,15 +1,17 @@
 <script setup>
 import AccountSettingsAccount from '@/views/pages/account-settings/AccountSettingsAccount.vue'
+import { useI18n } from 'vue-i18n'
 
 const activeTab = ref('account')
+const { t } = useI18n()
 
-const tabs = [
+const tabs = computed(() => [
   {
-    title: 'Account',
+    title: t('profile.account'),
     icon: 'bx-user',
     tab: 'account',
   },
-]
+])
 </script>
 
 <template>

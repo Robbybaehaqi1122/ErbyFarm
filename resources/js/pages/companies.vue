@@ -1,5 +1,9 @@
 <script setup>
 import { http } from '@/services/http'
+import { userProfileOptions } from '@/utils/userProfileOptions'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
 
 const companies = ref([])
 const loading = ref(false)
@@ -17,7 +21,7 @@ async function loadCompanies() {
     companies.value = await http.get('/api/companies')
   }
   catch (error) {
-    errorMessage.value = error.data?.message ?? 'Gagal memuat perusahaan.'
+    errorMessage.value = error.data?.message ?? t('companies.loadFailed')
   }
   finally {
     loading.value = false
@@ -32,6 +36,14 @@ function openCreateDialog() {
     adminEmail: '',
     adminPassword: '',
     adminPasswordConfirmation: '',
+    adminPhone: '',
+    adminAddress: '',
+    adminState: '',
+    adminZipCode: '',
+    adminCountry: 'Indonesia',
+    adminLanguage: 'Indonesian',
+    adminTimezone: '(GMT+07:00) Jakarta',
+    adminCurrency: 'IDR',
   }
   showDialog.value = true
 }
@@ -48,6 +60,14 @@ async function createCompany() {
       ['admin_email']: form.value.adminEmail,
       ['admin_password']: form.value.adminPassword,
       ['admin_password_confirmation']: form.value.adminPasswordConfirmation,
+      ['admin_phone']: form.value.adminPhone,
+      ['admin_address']: form.value.adminAddress,
+      ['admin_state']: form.value.adminState,
+      ['admin_zip_code']: form.value.adminZipCode,
+      ['admin_country']: form.value.adminCountry,
+      ['admin_language']: form.value.adminLanguage,
+      ['admin_timezone']: form.value.adminTimezone,
+      ['admin_currency']: form.value.adminCurrency,
     }
 
     const response = await http.post('/api/companies', payload)
@@ -60,7 +80,7 @@ async function createCompany() {
     validationErrors.value = error.errors ?? {}
     errorMessage.value = Object.values(validationErrors.value).flat()[0]
       ?? error.data?.message
-      ?? 'Gagal membuat perusahaan.'
+      ?? t('companies.createFailed')
   }
   finally {
     saving.value = false
@@ -75,10 +95,10 @@ onMounted(loadCompanies)
     <div class="d-flex align-center justify-space-between mb-6">
       <div>
         <h1 class="text-h5 font-weight-semibold">
-          Perusahaan
+          {{ t('companies.title') }}
         </h1>
         <p class="text-body-2 text-medium-emphasis mb-0">
-          Buat perusahaan dan akun admin pertamanya.
+          {{ t('companies.description') }}
         </p>
       </div>
 
@@ -87,7 +107,7 @@ onMounted(loadCompanies)
         prepend-icon="bx-plus"
         @click="openCreateDialog"
       >
-        Tambah Perusahaan
+        {{ t('companies.add') }}
       </VBtn>
     </div>
 
@@ -106,10 +126,10 @@ onMounted(loadCompanies)
       <VTable>
         <thead>
           <tr>
-            <th>Nama Perusahaan</th>
-            <th>Slug</th>
+            <th>{{ t('companies.name') }}</th>
+            <th>{{ t('companies.slug') }}</th>
             <th class="text-end">
-              Jumlah Pengguna
+              {{ t('companies.userCount') }}
             </th>
           </tr>
         </thead>
@@ -131,7 +151,7 @@ onMounted(loadCompanies)
               colspan="3"
               class="text-center text-medium-emphasis py-8"
             >
-              Belum ada perusahaan.
+              {{ t('companies.empty') }}
             </td>
           </tr>
         </tbody>
@@ -140,12 +160,12 @@ onMounted(loadCompanies)
 
     <VDialog
       v-model="showDialog"
-      max-width="560"
+      max-width="760"
       persistent
     >
       <VCard>
         <VCardTitle>
-          Buat Perusahaan
+          {{ t('companies.create') }}
         </VCardTitle>
         <VCardText>
           <VForm @submit.prevent="createCompany">
@@ -159,25 +179,25 @@ onMounted(loadCompanies)
             </VAlert>
             <VTextField
               v-model="form.name"
-              label="Nama Perusahaan"
+              :label="t('companies.name')"
               required
               :error-messages="validationErrors.name"
               class="mb-3"
             />
             <VDivider class="mb-4" />
             <h2 class="text-subtitle-1 mb-3">
-              Admin Pertama
+              {{ t('companies.firstAdmin') }}
             </h2>
             <VTextField
               v-model="form.adminName"
-              label="Nama Admin"
+              :label="t('companies.adminName')"
               required
               :error-messages="validationErrors['admin_name']"
               class="mb-3"
             />
             <VTextField
               v-model="form.adminEmail"
-              label="Email Admin"
+              :label="t('companies.adminEmail')"
               type="email"
               required
               :error-messages="validationErrors['admin_email']"
@@ -185,7 +205,7 @@ onMounted(loadCompanies)
             />
             <VTextField
               v-model="form.adminPassword"
-              label="Password"
+              :label="t('companies.password')"
               type="password"
               required
               :error-messages="validationErrors['admin_password']"
@@ -193,12 +213,119 @@ onMounted(loadCompanies)
             />
             <VTextField
               v-model="form.adminPasswordConfirmation"
-              label="Konfirmasi Password"
+              :label="t('companies.confirmPassword')"
               type="password"
               required
-              :error-messages="validationErrors['admin_password']"
+              :error-messages="validationErrors['admin_password_confirmation']"
               class="mb-3"
             />
+
+            <VDivider class="my-4" />
+            <h2 class="text-subtitle-1 mb-3">
+              {{ t('companies.adminProfile') }}
+            </h2>
+            <VAlert
+              type="info"
+              variant="tonal"
+              density="compact"
+              class="mb-4"
+            >
+              {{ t('companies.adminRoleInfo') }}
+            </VAlert>
+            <VRow>
+              <VCol
+                cols="12"
+                md="6"
+              >
+                <VTextField
+                  :model-value="form.name"
+                  :label="t('accountSettings.organization')"
+                  readonly
+                />
+              </VCol>
+              <VCol
+                cols="12"
+                md="6"
+              >
+                <VTextField
+                  v-model="form.adminPhone"
+                  :label="t('accountSettings.phone')"
+                  :error-messages="validationErrors['admin_phone']"
+                />
+              </VCol>
+              <VCol cols="12">
+                <VTextField
+                  v-model="form.adminAddress"
+                  :label="t('accountSettings.address')"
+                  :error-messages="validationErrors['admin_address']"
+                />
+              </VCol>
+              <VCol
+                cols="12"
+                md="6"
+              >
+                <VTextField
+                  v-model="form.adminState"
+                  :label="t('accountSettings.state')"
+                  :error-messages="validationErrors['admin_state']"
+                />
+              </VCol>
+              <VCol
+                cols="12"
+                md="6"
+              >
+                <VTextField
+                  v-model="form.adminZipCode"
+                  :label="t('accountSettings.zipCode')"
+                  :error-messages="validationErrors['admin_zip_code']"
+                />
+              </VCol>
+              <VCol
+                cols="12"
+                md="6"
+              >
+                <VSelect
+                  v-model="form.adminCountry"
+                  :label="t('accountSettings.country')"
+                  :items="userProfileOptions.countries"
+                  :error-messages="validationErrors['admin_country']"
+                />
+              </VCol>
+              <VCol
+                cols="12"
+                md="6"
+              >
+                <VSelect
+                  v-model="form.adminLanguage"
+                  :label="t('accountSettings.language')"
+                  :items="userProfileOptions.languages"
+                  :error-messages="validationErrors['admin_language']"
+                />
+              </VCol>
+              <VCol
+                cols="12"
+                md="6"
+              >
+                <VSelect
+                  v-model="form.adminTimezone"
+                  :label="t('accountSettings.timezone')"
+                  :items="userProfileOptions.timezones"
+                  :menu-props="{ maxHeight: 200 }"
+                  :error-messages="validationErrors['admin_timezone']"
+                />
+              </VCol>
+              <VCol
+                cols="12"
+                md="6"
+              >
+                <VSelect
+                  v-model="form.adminCurrency"
+                  :label="t('accountSettings.currency')"
+                  :items="userProfileOptions.currencies"
+                  :error-messages="validationErrors['admin_currency']"
+                />
+              </VCol>
+            </VRow>
 
             <div class="d-flex justify-end gap-2">
               <VBtn
@@ -206,14 +333,14 @@ onMounted(loadCompanies)
                 :disabled="saving"
                 @click="showDialog = false"
               >
-                Batal
+                {{ t('common.cancel') }}
               </VBtn>
               <VBtn
                 color="primary"
                 type="submit"
                 :loading="saving"
               >
-                Simpan
+                {{ t('companies.save') }}
               </VBtn>
             </div>
           </VForm>

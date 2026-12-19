@@ -2,6 +2,7 @@
 
 use App\Modules\User\Controllers\AuthController;
 use App\Modules\User\Controllers\UserController;
+use App\Modules\User\Controllers\UserPermissionController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -29,6 +30,11 @@ Route::prefix('auth')->name('api.auth.')->group(function (): void {
 Route::prefix('users')->name('api.users.')->middleware(['auth:sanctum', 'role:admin|developer'])->group(function (): void {
     Route::get('/', [UserController::class, 'index'])->name('index');
     Route::post('/', [UserController::class, 'store'])->name('store');
+    Route::middleware('role:developer')->group(function (): void {
+        Route::get('{user}/permissions', [UserPermissionController::class, 'show'])->name('permissions.show');
+        Route::put('{user}/permissions', [UserPermissionController::class, 'update'])->name('permissions.update');
+        Route::delete('{user}/permissions', [UserPermissionController::class, 'destroy'])->name('permissions.destroy');
+    });
     Route::get('{user}', [UserController::class, 'show'])->name('show');
     Route::put('{user}', [UserController::class, 'update'])->name('update');
     Route::patch('{user}/role', [UserController::class, 'updateRole'])->name('role.update');

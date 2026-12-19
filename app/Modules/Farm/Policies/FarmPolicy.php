@@ -12,7 +12,7 @@ class FarmPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->hasRole(['admin', 'developer', 'operator', 'viewer']);
+        return $user->canAccessModule('farms', 'view');
     }
 
     /**
@@ -20,7 +20,7 @@ class FarmPolicy
      */
     public function create(User $user): bool
     {
-        return $user->company_id !== null && $user->hasRole(['admin', 'developer', 'operator']);
+        return $user->company_id !== null && $user->canAccessModule('farms', 'create');
     }
 
     /**
@@ -29,7 +29,7 @@ class FarmPolicy
     public function view(User $user, Farm $farm): bool
     {
         return $user->canAccessCompany($farm->company_id)
-            && $user->hasRole(['admin', 'developer', 'operator', 'viewer']);
+            && $user->canAccessModule('farms', 'view');
     }
 
     /**
@@ -38,7 +38,7 @@ class FarmPolicy
     public function update(User $user, Farm $farm): bool
     {
         return $user->canAccessCompany($farm->company_id)
-            && $user->hasRole(['admin', 'developer', 'operator']);
+            && $user->canAccessModule('farms', 'update');
     }
 
     /**
@@ -47,6 +47,6 @@ class FarmPolicy
     public function delete(User $user, Farm $farm): bool
     {
         return $user->canAccessCompany($farm->company_id)
-            && $user->hasRole(['admin', 'developer']);
+            && $user->canAccessModule('farms', 'delete');
     }
 }

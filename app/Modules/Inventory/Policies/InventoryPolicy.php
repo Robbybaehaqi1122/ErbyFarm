@@ -12,7 +12,7 @@ class InventoryPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->hasRole(['admin', 'developer', 'operator', 'viewer']);
+        return $user->canAccessModule('inventory', 'view');
     }
 
     /**
@@ -20,7 +20,7 @@ class InventoryPolicy
      */
     public function create(User $user): bool
     {
-        return $user->company_id !== null && $user->hasRole(['admin', 'developer', 'operator']);
+        return $user->company_id !== null && $user->canAccessModule('inventory', 'create');
     }
 
     /**
@@ -29,7 +29,7 @@ class InventoryPolicy
     public function view(User $user, Inventory $inventory): bool
     {
         return $user->canAccessCompany($inventory->company_id)
-            && $user->hasRole(['admin', 'developer', 'operator', 'viewer']);
+            && $user->canAccessModule('inventory', 'view');
     }
 
     /**
@@ -38,7 +38,7 @@ class InventoryPolicy
     public function update(User $user, Inventory $inventory): bool
     {
         return $user->canAccessCompany($inventory->company_id)
-            && $user->hasRole(['admin', 'developer', 'operator']);
+            && $user->canAccessModule('inventory', 'update');
     }
 
     /**
@@ -47,6 +47,6 @@ class InventoryPolicy
     public function delete(User $user, Inventory $inventory): bool
     {
         return $user->canAccessCompany($inventory->company_id)
-            && $user->hasRole(['admin', 'developer']);
+            && $user->canAccessModule('inventory', 'delete');
     }
 }

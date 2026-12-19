@@ -35,9 +35,10 @@ Backend tests:
 php artisan test
 php artisan test --filter=TestName
 php artisan test tests/Feature/LivestockTest.php
+php artisan test --filter=test_method_name
 ```
 
-`phpunit.xml` forces tests to SQLite `:memory:` with array cache/session/mail and a sync queue, regardless of the MySQL `.env` settings.
+`phpunit.xml` forces tests to SQLite `:memory:` with array cache/session/mail and a sync queue.
 
 PHP formatting:
 
@@ -63,6 +64,7 @@ After dependency or module changes, run the narrowest relevant test, then `npm r
 
 - Module migrations belong directly in `app/Modules/<Module>/Migrations/`. `database/migrations/` is not where module migrations are discovered. Run `php artisan migrate` after adding one.
 - Follow the module layout: Controllers, Models, Policies, Providers, Routes, Migrations, Requests/Resources as needed, and optional module factories under `Database/Factories/`.
+- `ModularServiceProvider` discovers modules from `config/modules.php`, registers module resources/providers, applies `/api` to module API route files, then registers the SPA fallback. Define module API paths relative to `/api` and keep the fallback after module routes.
 - Route module controllers behind `auth:sanctum` and enforce authorization with `Gate::authorize(...)`; use module policies for model-level permissions.
 - SaaS tenancy uses a shared database and `company_id` on users and operational records. Tenant-owned models use `App\Support\Tenancy\BelongsToCompany`; linked foreign keys must be validated against the tenant being written (actor's company on create, existing record's company on update). Developer is platform-wide; company admins are tenant-scoped.
 - Public registration is disabled. Only developer may create a company, together with its first admin, via `/api/companies`. Company admins create staff without `company_id`; server assigns their company. Developer user creation requires a selected company, and normal user management must never grant the developer role or transfer a user between companies.
@@ -91,6 +93,9 @@ After dependency or module changes, run the narrowest relevant test, then `npm r
 - Add a page by creating a component under `resources/js/pages/`, adding it to `routes.js`, and linking it in `resources/js/layouts/components/NavItems.vue`.
 - Use `resources/js/services/http.js` (`http.get/post/put/patch/delete`) for API calls. It handles `/sanctum/csrf-cookie`, XSRF headers, 419 retries, and JSON errors. There is no axios instance.
 - Auth state is a Pinia store in `resources/js/stores/auth.js`. It exposes `fetchUser`, `login`, `logout`, `isAuthenticated`, `isAdmin`, `isDeveloper`, and `hasRole`.
+- The request helper uses same-origin `fetch` and throws errors with `status`, `data`, and `errors`; preserve this shape when displaying server validation failures.
+- Keep navigation visibility in `layouts/components/NavItems.vue` consistent with the route metadata in `plugins/router/routes.js`; backend authorization policies remain authoritative.
+- UI translations use Vue I18n with `id` and `en` catalogs in `resources/js/locales/messages.js`. Update both locales; use `t()` and computed values for headers/options/dialog labels so they refresh when the language changes. The navbar switcher persists signed-in preferences through `/api/auth/profile`, and the auth store applies the stored preference when the user loads.
 - Path aliases:
   - `@` → `resources/js`
   - `@core` → core components
@@ -106,6 +111,13 @@ After dependency or module changes, run the narrowest relevant test, then `npm r
 
 ## Environment
 
-- The local `.env` uses MySQL; tests use SQLite `:memory:` from `phpunit.xml`.
+- Tests use SQLite `:memory:` as configured in `phpunit.xml`.
 - Docker/Sail configuration is available in `docker-compose.yml` for PHP 8.4, MySQL 8, Redis, Selenium, and Mailpit.
 - Local PHP must satisfy `composer.json` (`^8.2`); the Node version is configured by `.nvmrc`.
+
+## Repository guidance
+
+- Keep these Copilot instructions and `AGENTS.md` aligned when repository workflows or architectural conventions change.
+- `app/Modules/README.md` documents the module boundary; `app/Support/README.md` defines the scope of shared support code.
+- Use `npm` and `package-lock.json`; `pnpm-lock.yaml` is stale.
+- Keep local `.env` values private and do not read them when writing repository guidance; test database settings are defined in `phpunit.xml`.

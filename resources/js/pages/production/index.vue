@@ -3,9 +3,13 @@
 import { ref, computed, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { http } from '@/services/http'
+import { useI18n } from 'vue-i18n'
 
 const auth = useAuthStore()
-const canManage = computed(() => auth.hasRole(['admin', 'developer', 'operator']))
+const { t, locale } = useI18n()
+const canCreate = computed(() => auth.canAccessModule('production', 'create'))
+const canUpdate = computed(() => auth.canAccessModule('production', 'update'))
+const canDelete = computed(() => auth.canAccessModule('production', 'delete'))
 
 // Dialog states
 const dialog = ref(false)
@@ -20,7 +24,8 @@ const productions = ref([])
 const livestocks = ref([])
 const editingId = ref(null)
 const deletingLabel = ref('')
-const dialogTitle = ref('Tambah Produksi Harian')
+const dialogTitleKey = ref('production.add')
+const dialogTitle = computed(() => t(dialogTitleKey.value))
 
 const toDateInput = date => {
   const year = date.getFullYear()
@@ -56,26 +61,26 @@ const emptyForm = () => ({
 
 const form = ref(emptyForm())
 
-const livestockStatusLabels = {
-  active: 'Aktif',
-  culled: 'Afkir',
-  empty: 'Kosong',
-}
+const livestockStatusLabels = computed(() => ({
+  active: t('livestock.active'),
+  culled: t('livestock.culled'),
+  empty: t('livestock.empty'),
+}))
 
-const headers = [
-  { title: 'Tanggal', key: 'date', align: 'start' },
-  { title: 'Kandang', key: 'farm', align: 'start', sortable: false },
-  { title: 'Telur', key: 'egg_count', align: 'end' },
-  { title: 'Berat Telur', key: 'egg_weight_kg', align: 'end' },
-  { title: 'Pakan', key: 'feed_consumed_kg', align: 'end' },
-  { title: 'Air', key: 'water_consumed_liter', align: 'end' },
-  { title: 'Mortalitas', key: 'mortality', align: 'center' },
-  { title: 'Aksi', key: 'actions', align: 'center', sortable: false },
-]
+const headers = computed(() => [
+  { title: t('production.date'), key: 'date', align: 'start' },
+  { title: t('production.farm'), key: 'farm', align: 'start', sortable: false },
+  { title: t('production.eggs'), key: 'egg_count', align: 'end' },
+  { title: t('production.eggWeight'), key: 'egg_weight_kg', align: 'end' },
+  { title: t('production.feed'), key: 'feed_consumed_kg', align: 'end' },
+  { title: t('production.water'), key: 'water_consumed_liter', align: 'end' },
+  { title: t('production.mortality'), key: 'mortality', align: 'center' },
+  { title: t('common.actions'), key: 'actions', align: 'center', sortable: false },
+])
 
-const formatNumber = value => Number(value ?? 0).toLocaleString('id-ID')
+const formatNumber = value => Number(value ?? 0).toLocaleString(locale.value === 'id' ? 'id-ID' : 'en-US')
 
-const formatDecimal = (value, digits = 2) => Number(value ?? 0).toLocaleString('id-ID', {
+const formatDecimal = (value, digits = 2) => Number(value ?? 0).toLocaleString(locale.value === 'id' ? 'id-ID' : 'en-US', {
   minimumFractionDigits: digits,
   maximumFractionDigits: digits,
 })
@@ -87,7 +92,7 @@ const formatDate = value => {
 
   const [year, month, day] = String(value).slice(0, 10).split('-')
 
-  return `${day}/${month}/${year}`
+  return new Date(`${year}-${month}-${day}T00:00:00`).toLocaleDateString(locale.value === 'id' ? 'id-ID' : 'en-US')
 }
 
 const averageEggWeight = item => {
@@ -102,8 +107,8 @@ const averageEggWeight = item => {
 
 const livestockOptions = computed(() => livestocks.value.map(item => ({
   id: item.id,
-  title: item.farm?.name ?? `Populasi #${item.id}`,
-  subtitle: `Batch ${formatDate(item.entry_date)} • ${formatNumber(item.current_population)} ekor • ${livestockStatusLabels[item.status] ?? item.status}`,
+  title: item.farm?.name ?? `${t('livestock.population')} #${item.id}`,
+  subtitle: `${t('production.batchLabel', { date: formatDate(item.entry_date), count: formatNumber(item.current_population) })} • ${livestockStatusLabels.value[item.status] ?? item.status}`,
   status: item.status,
 })))
 
@@ -190,7 +195,7 @@ const resetFilters = () => {
 
 const openCreateDialog = () => {
   editingId.value = null
-  dialogTitle.value = 'Tambah Produksi Harian'
+  dialogTitleKey.value = 'production.add'
   formError.value = ''
   form.value = emptyForm()
 
@@ -203,7 +208,7 @@ const openCreateDialog = () => {
 
 const openEditDialog = item => {
   editingId.value = item.id
-  dialogTitle.value = 'Edit Produksi Harian'
+  dialogTitleKey.value = 'production.edit'
   formError.value = ''
   form.value = {
     livestock_id: item.livestock_id,
@@ -221,7 +226,7 @@ const saveProduction = async () => {
   formError.value = ''
 
   if (!form.value.livestock_id || !form.value.date) {
-    formError.value = 'Kandang dan tanggal pencatatan wajib diisi.'
+    formError.value = t('production.required')
 
     return
   }
@@ -249,7 +254,7 @@ const saveProduction = async () => {
   } catch (error) {
     const firstError = Object.values(error.errors ?? {})[0]?.[0]
 
-    formError.value = firstError ?? error.data?.message ?? 'Gagal menyimpan data'
+    formError.value = firstError ?? error.data?.message ?? t('production.saveFailed')
   } finally {
     dialogLoading.value = false
   }
@@ -257,7 +262,7 @@ const saveProduction = async () => {
 
 const confirmDelete = item => {
   editingId.value = item.id
-  deletingLabel.value = `${item.livestock?.farm?.name ?? 'populasi'} (${formatDate(item.date)})`
+  deletingLabel.value = `${item.livestock?.farm?.name ?? t('livestock.population').toLowerCase()} (${formatDate(item.date)})`
   deleteDialog.value = true
 }
 
@@ -268,7 +273,7 @@ const deleteProduction = async () => {
     deleteDialog.value = false
     await Promise.all([fetchProductions(), fetchLivestocks()])
   } catch (error) {
-    alert(error.data?.message ?? 'Gagal menghapus data')
+    alert(error.data?.message ?? t('production.deleteFailed'))
   } finally {
     deleteLoading.value = false
   }
@@ -285,22 +290,22 @@ onMounted(() => {
     <div class="d-flex align-center justify-space-between mb-6">
       <div>
         <h1 class="text-h5 font-weight-semibold">
-          Produksi Harian
+          {{ t('production.title') }}
         </h1>
         <p class="text-body-2 text-medium-emphasis mb-0">
-          Catat produksi telur, pakan, air, dan mortalitas harian.
+          {{ t('production.description') }}
         </p>
       </div>
 
       <VBtn
-        v-if="canManage"
+        v-if="canCreate"
         color="primary"
         variant="tonal"
         prepend-icon="bx-plus"
         :disabled="!activeLivestocks.length"
         @click="openCreateDialog"
       >
-        Tambah Produksi
+        {{ t('production.add') }}
       </VBtn>
     </div>
 
@@ -310,7 +315,7 @@ onMounted(() => {
       variant="tonal"
       class="mb-6"
     >
-      Belum ada populasi ayam aktif. Tambahkan data populasi terlebih dahulu sebelum mencatat produksi harian.
+      {{ t('production.noActive') }}
     </VAlert>
 
     <VRow class="mb-6">
@@ -333,13 +338,13 @@ onMounted(() => {
             </VAvatar>
             <div>
               <div class="text-caption text-medium-emphasis">
-                Total Telur
+                {{ t('production.totalEggs') }}
               </div>
               <div class="text-h5 font-weight-semibold">
                 {{ formatNumber(totals.eggs) }}
               </div>
               <div class="text-caption text-medium-emphasis">
-                {{ formatDecimal(averageEggWeightTotal, 1) }} g/butir
+                {{ formatDecimal(averageEggWeightTotal, 1) }} g/{{ t('production.eggUnit') }}
               </div>
             </div>
           </VCardText>
@@ -365,7 +370,7 @@ onMounted(() => {
             </VAvatar>
             <div>
               <div class="text-caption text-medium-emphasis">
-                Berat Telur
+                {{ t('production.eggWeightLabel') }}
               </div>
               <div class="text-h5 font-weight-semibold">
                 {{ formatDecimal(totals.eggWeight) }} kg
@@ -394,13 +399,13 @@ onMounted(() => {
             </VAvatar>
             <div>
               <div class="text-caption text-medium-emphasis">
-                Pakan Terpakai
+                {{ t('production.feedUsed') }}
               </div>
               <div class="text-h5 font-weight-semibold">
                 {{ formatDecimal(totals.feed) }} kg
               </div>
               <div class="text-caption text-medium-emphasis">
-                Air {{ formatDecimal(totals.water) }} L
+                {{ t('production.waterSummary', { amount: formatDecimal(totals.water) }) }}
               </div>
             </div>
           </VCardText>
@@ -426,10 +431,10 @@ onMounted(() => {
             </VAvatar>
             <div>
               <div class="text-caption text-medium-emphasis">
-                Mortalitas
+                {{ t('production.mortalityLabel') }}
               </div>
               <div class="text-h5 font-weight-semibold">
-                {{ formatNumber(totals.mortality) }} ekor
+                {{ formatNumber(totals.mortality) }} {{ t('production.birdUnit') }}
               </div>
             </div>
           </VCardText>
@@ -447,7 +452,7 @@ onMounted(() => {
           >
             <VTextField
               v-model="filters.from"
-              label="Dari Tanggal"
+              :label="t('common.fromDate')"
               type="date"
               density="compact"
               hide-details
@@ -461,7 +466,7 @@ onMounted(() => {
           >
             <VTextField
               v-model="filters.to"
-              label="Sampai Tanggal"
+              :label="t('common.toDate')"
               type="date"
               density="compact"
               hide-details
@@ -478,7 +483,7 @@ onMounted(() => {
               :items="livestockOptions"
               item-title="title"
               item-value="id"
-              label="Semua Kandang"
+              :label="t('production.allFarms')"
               density="compact"
               hide-details
               clearable
@@ -497,13 +502,13 @@ onMounted(() => {
               prepend-icon="bx-reset"
               @click="resetFilters"
             >
-              Bulan Ini
+              {{ t('production.thisMonth') }}
             </VBtn>
             <VBtn
               icon
               variant="text"
               color="primary"
-              title="Muat ulang"
+              :title="t('common.reload')"
               :loading="loading"
               @click="fetchProductions"
             >
@@ -531,18 +536,18 @@ onMounted(() => {
             {{ item.livestock?.farm?.name ?? '-' }}
           </div>
           <div class="text-caption text-medium-emphasis">
-            Batch {{ formatDate(item.livestock?.entry_date) }} • {{ formatNumber(item.livestock?.current_population) }} ekor hidup
+            {{ t('production.batchLabel', { date: formatDate(item.livestock?.entry_date), count: formatNumber(item.livestock?.current_population) }) }}
           </div>
         </template>
 
         <template #item.egg_count="{ item }">
-          <span class="font-weight-medium">{{ formatNumber(item.egg_count) }}</span> butir
+          <span class="font-weight-medium">{{ formatNumber(item.egg_count) }}</span> {{ t('production.eggUnit') }}
         </template>
 
         <template #item.egg_weight_kg="{ item }">
           <div>{{ formatDecimal(item.egg_weight_kg) }} kg</div>
           <div class="text-caption text-medium-emphasis">
-            {{ averageEggWeight(item) }} g/butir
+            {{ averageEggWeight(item) }} g/{{ t('production.eggUnit') }}
           </div>
         </template>
 
@@ -560,14 +565,14 @@ onMounted(() => {
             size="small"
             variant="tonal"
           >
-            {{ formatNumber(item.mortality) }} ekor
+            {{ formatNumber(item.mortality) }} {{ t('production.birdUnit') }}
           </VChip>
         </template>
 
         <template #item.actions="{ item }">
           <div class="d-flex justify-center gap-2">
             <VBtn
-              v-if="canManage"
+              v-if="canUpdate"
               icon
               size="small"
               variant="outlined"
@@ -577,7 +582,7 @@ onMounted(() => {
               <VIcon icon="bx-pencil" />
             </VBtn>
             <VBtn
-              v-if="canManage"
+              v-if="canDelete"
               icon
               size="small"
               variant="outlined"
@@ -597,17 +602,17 @@ onMounted(() => {
               color="light-gray"
             />
             <div class="text-subtitle-1 text-medium-emphasis mt-4">
-              Belum ada catatan produksi pada periode ini.
+              {{ t('production.noRecords') }}
             </div>
             <VBtn
-              v-if="canManage && activeLivestocks.length"
+              v-if="canCreate && activeLivestocks.length"
               color="primary"
               variant="tonal"
               prepend-icon="bx-plus"
               class="mt-4"
               @click="openCreateDialog"
             >
-              Tambah Produksi Pertama
+              {{ t('production.addFirst') }}
             </VBtn>
           </div>
         </template>
@@ -638,8 +643,8 @@ onMounted(() => {
             :items="livestockOptions"
             item-title="title"
             item-value="id"
-            label="Kandang / Populasi"
-            placeholder="Pilih kandang"
+            :label="t('production.chooseFarmPopulation')"
+            :placeholder="t('production.chooseFarm')"
             required
             autofocus
           >
@@ -654,7 +659,7 @@ onMounted(() => {
 
           <VTextField
             v-model="form.date"
-            label="Tanggal Pencatatan"
+            :label="t('production.recordDate')"
             type="date"
             class="mt-2"
             required
@@ -667,11 +672,11 @@ onMounted(() => {
             >
               <VTextField
                 v-model="form.egg_count"
-                label="Jumlah Telur"
+                :label="t('production.eggCount')"
                 type="number"
                 min="0"
-                suffix="butir"
-                placeholder="Misal: 4200"
+                :suffix="t('production.eggUnit')"
+                :placeholder="t('production.eggsPlaceholder')"
               />
             </VCol>
 
@@ -681,12 +686,12 @@ onMounted(() => {
             >
               <VTextField
                 v-model="form.egg_weight_kg"
-                label="Berat Telur"
+                :label="t('production.eggWeightKg')"
                 type="number"
                 min="0"
                 step="0.01"
                 suffix="kg"
-                placeholder="Misal: 125.50"
+                :placeholder="t('production.weightPlaceholder')"
               />
             </VCol>
           </VRow>
@@ -698,12 +703,12 @@ onMounted(() => {
             >
               <VTextField
                 v-model="form.feed_consumed_kg"
-                label="Konsumsi Pakan"
+                :label="t('production.feedConsumption')"
                 type="number"
                 min="0"
                 step="0.01"
                 suffix="kg"
-                placeholder="Misal: 480.25"
+                :placeholder="t('production.feedPlaceholder')"
               />
             </VCol>
 
@@ -713,23 +718,23 @@ onMounted(() => {
             >
               <VTextField
                 v-model="form.water_consumed_liter"
-                label="Konsumsi Air"
+                :label="t('production.waterConsumption')"
                 type="number"
                 min="0"
                 step="0.01"
-                suffix="liter"
-                placeholder="Misal: 900"
+                suffix="L"
+                :placeholder="t('production.waterPlaceholder')"
               />
             </VCol>
           </VRow>
 
           <VTextField
             v-model="form.mortality"
-            label="Mortalitas / Afkir"
+            :label="t('production.mortalityCull')"
             type="number"
             min="0"
-            suffix="ekor"
-            hint="Populasi hidup kandang otomatis berkurang sesuai angka mortalitas."
+            :suffix="t('production.birdUnit')"
+            :hint="t('production.mortalityHint')"
             persistent-hint
           />
 
@@ -740,8 +745,8 @@ onMounted(() => {
             density="compact"
             class="mt-4"
           >
-            Perkiraan populasi hidup setelah pencatatan:
-            <strong>{{ formatNumber(projectedPopulation) }} ekor</strong>
+            {{ t('production.projected') }}
+            <strong>{{ formatNumber(projectedPopulation) }} {{ t('production.birdUnit') }}</strong>
           </VAlert>
         </VCardText>
 
@@ -751,14 +756,14 @@ onMounted(() => {
             variant="text"
             @click="dialog = false"
           >
-            Batal
+            {{ t('common.cancel') }}
           </VBtn>
           <VBtn
             color="primary"
             :loading="dialogLoading"
             @click="saveProduction"
           >
-            Simpan
+            {{ t('common.save') }}
           </VBtn>
         </VCardActions>
       </VCard>
@@ -770,10 +775,9 @@ onMounted(() => {
       max-width="400"
     >
       <VCard>
-        <VCardTitle>Hapus Catatan Produksi?</VCardTitle>
+        <VCardTitle>{{ t('production.deleteTitle') }}</VCardTitle>
         <VCardText>
-          Catatan produksi <strong>{{ deletingLabel }}</strong> akan dihapus permanen.
-          Populasi hidup kandang akan dikembalikan sesuai angka mortalitas catatan ini.
+          {{ t('production.deleteMessage', { name: deletingLabel }) }} {{ t('production.deleteWarning') }}
         </VCardText>
         <VCardActions>
           <VSpacer />
@@ -781,14 +785,14 @@ onMounted(() => {
             variant="text"
             @click="deleteDialog = false"
           >
-            Batal
+            {{ t('common.cancel') }}
           </VBtn>
           <VBtn
             color="error"
             :loading="deleteLoading"
             @click="deleteProduction"
           >
-            Hapus
+            {{ t('common.delete') }}
           </VBtn>
         </VCardActions>
       </VCard>

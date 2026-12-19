@@ -4,7 +4,11 @@ import logoErbyfarm from '@images/logo-erbyfarm.jfif'
 import VerticalNavLayout from '@layouts/components/VerticalNavLayout.vue'
 import Footer from '@/layouts/components/Footer.vue'
 import NavbarThemeSwitcher from '@/layouts/components/NavbarThemeSwitcher.vue'
+import NavbarLanguageSwitcher from '@/layouts/components/NavbarLanguageSwitcher.vue'
 import UserProfile from '@/layouts/components/UserProfile.vue'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
 </script>
 
 <template>
@@ -31,18 +35,20 @@ import UserProfile from '@/layouts/components/UserProfile.vue'
           </IconBtn>
 
           <span class="d-none d-md-flex align-center text-disabled ms-2">
-            <span class="me-2">Search</span>
+            <span class="me-2">{{ t('nav.search') }}</span>
             <span class="meta-key">&#8984;K</span>
           </span>
         </div>
 
         <VSpacer />
 
-        <IconBtn>
+        <IconBtn :aria-label="t('nav.notifications')">
           <VIcon icon="bx-bell" />
         </IconBtn>
 
         <NavbarThemeSwitcher class="me-1" />
+
+        <NavbarLanguageSwitcher class="me-1" />
 
         <UserProfile />
       </div>

@@ -3,10 +3,13 @@
 import { ref, computed, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { http } from '@/services/http'
+import { useI18n } from 'vue-i18n'
 
 const auth = useAuthStore()
-const canManage = computed(() => auth.hasRole(['admin', 'developer', 'operator']))
-const canDelete = computed(() => auth.isAdmin)
+const { t, locale } = useI18n()
+const canCreate = computed(() => auth.canAccessModule('health', 'create'))
+const canUpdate = computed(() => auth.canAccessModule('health', 'update'))
+const canDelete = computed(() => auth.canAccessModule('health', 'delete'))
 
 // Dialog states
 const dialog = ref(false)
@@ -34,7 +37,8 @@ const itemsPerPage = ref(10)
 
 const editingId = ref(null)
 const deletingLabel = ref('')
-const dialogTitle = ref('Tambah Catatan Kesehatan')
+const dialogTitleKey = ref('health.add')
+const dialogTitle = computed(() => t(dialogTitleKey.value))
 
 const defaultFilters = () => ({
   livestockId: null,
@@ -66,19 +70,29 @@ const today = () => {
   return `${year}-${month}-${day}`
 }
 
-const livestockOptions = ref([])
+const livestockData = ref([])
 
-const headers = [
-  { title: 'Tanggal', key: 'date', align: 'start' },
-  { title: 'Populasi', key: 'livestock', align: 'start', sortable: false },
-  { title: 'Jenis Perawatan', key: 'treatment_type', align: 'start', sortable: false },
-  { title: 'Obat / Vaksin', key: 'medicine_name', align: 'start', sortable: false },
-  { title: 'Dosis', key: 'dosage', align: 'start', sortable: false },
-  { title: 'Catatan', key: 'notes', align: 'start', sortable: false },
-  { title: 'Aksi', key: 'actions', align: 'center', sortable: false },
-]
+const livestockOptions = computed(() => livestockData.value.map(item => ({
+  id: item.id,
+  title: item.farm?.name ?? `${t('livestock.population')} #${item.id}`,
+  subtitle: t('health.batchLabel', {
+    farm: item.farm?.name ?? '-',
+    date: formatDate(item.entry_date),
+    count: formatNumber(item.current_population),
+  }),
+})))
 
-const formatNumber = value => Number(value ?? 0).toLocaleString('id-ID')
+const headers = computed(() => [
+  { title: t('health.date'), key: 'date', align: 'start' },
+  { title: t('health.livestock'), key: 'livestock', align: 'start', sortable: false },
+  { title: t('health.treatment'), key: 'treatment_type', align: 'start', sortable: false },
+  { title: t('health.medicine'), key: 'medicine_name', align: 'start', sortable: false },
+  { title: t('health.dosage'), key: 'dosage', align: 'start', sortable: false },
+  { title: t('health.notes'), key: 'notes', align: 'start', sortable: false },
+  { title: t('common.actions'), key: 'actions', align: 'center', sortable: false },
+])
+
+const formatNumber = value => Number(value ?? 0).toLocaleString(locale.value === 'id' ? 'id-ID' : 'en-US')
 
 const formatDate = value => {
   if (!value) {
@@ -87,26 +101,26 @@ const formatDate = value => {
 
   const [year, month, day] = String(value).slice(0, 10).split('-')
 
-  return `${day}/${month}/${year}`
+  return new Date(`${year}-${month}-${day}T00:00:00`).toLocaleDateString(locale.value === 'id' ? 'id-ID' : 'en-US')
 }
 
-const treatmentTypeMeta = {
-  vaksinasi: { label: 'Vaksinasi', icon: 'bx-injection', color: 'info' },
-  pengobatan: { label: 'Pengobatan', icon: 'bx-plus-medical', color: 'primary' },
-  vitamin: { label: 'Vitamin', icon: 'bx-capsule', color: 'success' },
-  culling: { label: 'Culling', icon: 'bx-minus-circle', color: 'error' },
-}
+const treatmentTypeMeta = computed(() => ({
+  vaksinasi: { label: t('health.treatments.vaccination'), icon: 'bx-injection', color: 'info' },
+  pengobatan: { label: t('health.treatments.treatment'), icon: 'bx-plus-medical', color: 'primary' },
+  vitamin: { label: t('health.treatments.vitamin'), icon: 'bx-capsule', color: 'success' },
+  culling: { label: t('health.treatments.culling'), icon: 'bx-minus-circle', color: 'error' },
+}))
 
-const treatmentTypeLabel = value => treatmentTypeMeta[value]?.label ?? value ?? '-'
-const treatmentTypeColor = value => treatmentTypeMeta[value]?.color ?? 'secondary'
-const treatmentTypeIcon = value => treatmentTypeMeta[value]?.icon ?? 'bx-clipboard'
+const treatmentTypeLabel = value => treatmentTypeMeta.value[value]?.label ?? value ?? '-'
+const treatmentTypeColor = value => treatmentTypeMeta.value[value]?.color ?? 'secondary'
+const treatmentTypeIcon = value => treatmentTypeMeta.value[value]?.icon ?? 'bx-clipboard'
 
-const treatmentTypeOptions = [
-  { value: 'vaksinasi', title: 'Vaksinasi' },
-  { value: 'pengobatan', title: 'Pengobatan' },
-  { value: 'vitamin', title: 'Vitamin' },
-  { value: 'culling', title: 'Culling' },
-]
+const treatmentTypeOptions = computed(() => [
+  { value: 'vaksinasi', title: t('health.treatments.vaccination') },
+  { value: 'pengobatan', title: t('health.treatments.treatment') },
+  { value: 'vitamin', title: t('health.treatments.vitamin') },
+  { value: 'culling', title: t('health.treatments.culling') },
+])
 
 const fetchRecords = async () => {
   loading.value = true
@@ -179,7 +193,7 @@ const onOptionsChange = options => {
 
 const openCreateDialog = () => {
   editingId.value = null
-  dialogTitle.value = 'Tambah Catatan Kesehatan'
+  dialogTitleKey.value = 'health.add'
   formError.value = ''
   form.value = emptyForm()
   dialog.value = true
@@ -187,7 +201,7 @@ const openCreateDialog = () => {
 
 const openEditDialog = item => {
   editingId.value = item.id
-  dialogTitle.value = 'Edit Catatan Kesehatan'
+  dialogTitleKey.value = 'health.edit'
   formError.value = ''
   form.value = {
     livestock_id: item.livestock_id,
@@ -204,7 +218,7 @@ const saveRecord = async () => {
   formError.value = ''
 
   if (!form.value.livestock_id || !form.value.treatment_type || !form.value.date) {
-    formError.value = 'Populasi, jenis perawatan, dan tanggal wajib diisi.'
+    formError.value = t('health.required')
 
     return
   }
@@ -231,7 +245,7 @@ const saveRecord = async () => {
   } catch (error) {
     const firstError = Object.values(error.errors ?? {})[0]?.[0]
 
-    formError.value = firstError ?? error.data?.message ?? 'Gagal menyimpan data'
+    formError.value = firstError ?? error.data?.message ?? t('health.saveFailed')
   } finally {
     dialogLoading.value = false
   }
@@ -255,7 +269,7 @@ const deleteRecord = async () => {
 
     await fetchRecords()
   } catch (error) {
-    alert(error.data?.message ?? 'Gagal menghapus data')
+    alert(error.data?.message ?? t('health.deleteFailed'))
   } finally {
     deleteLoading.value = false
   }
@@ -265,11 +279,7 @@ onMounted(async () => {
   try {
     const res = await http.get('/api/livestocks?per_page=200')
 
-    livestockOptions.value = (res?.data ?? res ?? []).map(item => ({
-      id: item.id,
-      title: item.item_name ?? item.name ?? `Populasi #${item.id}`,
-      subtitle: `${item.farm?.name ?? '-'} • Batch ${formatDate(item.entry_date)} • ${item.current_population ?? 0} ekor hidup`,
-    }))
+    livestockData.value = res?.data ?? res ?? []
   } catch (error) {
     console.error(error)
   }
@@ -283,21 +293,21 @@ onMounted(async () => {
     <div class="d-flex align-center justify-space-between mb-6">
       <div>
         <h1 class="text-h5 font-weight-semibold">
-          Kesehatan & Vaksinasi
+          {{ t('health.title') }}
         </h1>
         <p class="text-body-2 text-medium-emphasis mb-0">
-          Pantau riwayat vaksinasi, pengobatan, vitamin, dan culling tiap populasi.
+          {{ t('health.description') }}
         </p>
       </div>
 
       <VBtn
-        v-if="canManage"
+        v-if="canCreate"
         color="primary"
         variant="tonal"
         prepend-icon="bx-plus"
         @click="openCreateDialog"
       >
-        Tambah Catatan
+        {{ t('health.add') }}
       </VBtn>
     </div>
 
@@ -321,13 +331,13 @@ onMounted(async () => {
             </VAvatar>
             <div>
               <div class="text-caption text-medium-emphasis">
-                Total Catatan
+                {{ t('health.recordCount') }}
               </div>
               <div class="text-h5 font-weight-semibold">
                 {{ formatNumber(summary.total_records) }}
               </div>
               <div class="text-caption text-medium-emphasis">
-                riwayat kesehatan
+                {{ t('health.historyCount') }}
               </div>
             </div>
           </VCardText>
@@ -353,13 +363,13 @@ onMounted(async () => {
             </VAvatar>
             <div>
               <div class="text-caption text-medium-emphasis">
-                Vaksinasi
+                {{ t('health.treatments.vaccination') }}
               </div>
               <div class="text-h5 font-weight-semibold">
                 {{ formatNumber(summary.vaksinasi_count) }}
               </div>
               <div class="text-caption text-medium-emphasis">
-                catatan vaksinasi
+                {{ t('health.vaccinationCount') }}
               </div>
             </div>
           </VCardText>
@@ -385,13 +395,13 @@ onMounted(async () => {
             </VAvatar>
             <div>
               <div class="text-caption text-medium-emphasis">
-                Pengobatan
+                {{ t('health.treatments.treatment') }}
               </div>
               <div class="text-h5 font-weight-semibold">
                 {{ formatNumber(summary.pengobatan_count) }}
               </div>
               <div class="text-caption text-medium-emphasis">
-                catatan pengobatan
+                {{ t('health.treatmentCount') }}
               </div>
             </div>
           </VCardText>
@@ -417,13 +427,13 @@ onMounted(async () => {
             </VAvatar>
             <div>
               <div class="text-caption text-medium-emphasis">
-                Culling
+                {{ t('health.treatments.culling') }}
               </div>
               <div class="text-h5 font-weight-semibold">
                 {{ formatNumber(summary.culling_count) }}
               </div>
               <div class="text-caption text-medium-emphasis">
-                catatan afkir
+                {{ t('health.cullingCount') }}
               </div>
             </div>
           </VCardText>
@@ -441,7 +451,7 @@ onMounted(async () => {
           >
             <VTextField
               v-model="filters.from"
-              label="Dari Tanggal"
+              :label="t('common.fromDate')"
               type="date"
               density="compact"
               hide-details
@@ -455,7 +465,7 @@ onMounted(async () => {
           >
             <VTextField
               v-model="filters.to"
-              label="Sampai Tanggal"
+              :label="t('common.toDate')"
               type="date"
               density="compact"
               hide-details
@@ -472,7 +482,7 @@ onMounted(async () => {
               :items="treatmentTypeOptions"
               item-title="title"
               item-value="value"
-              label="Semua Jenis Perawatan"
+              :label="t('health.allTreatments')"
               density="compact"
               hide-details
               clearable
@@ -487,7 +497,7 @@ onMounted(async () => {
             prepend-icon="bx-reset"
             @click="resetFilters"
           >
-            Reset
+            {{ t('common.resetFilter') }}
           </VBtn>
           <VBtn
             color="primary"
@@ -495,7 +505,7 @@ onMounted(async () => {
             :loading="loading"
             @click="applyFilters"
           >
-            Terapkan Filter
+            {{ t('health.applyFilters') }}
           </VBtn>
         </div>
       </VCardText>
@@ -503,13 +513,13 @@ onMounted(async () => {
 
     <VCard>
       <VCardTitle class="d-flex align-center justify-space-between">
-        <span>Riwayat Kesehatan & Vaksinasi</span>
+        <span>{{ t('health.history') }}</span>
         <VChip
           size="small"
           variant="tonal"
           color="primary"
         >
-          {{ formatNumber(totalRecords) }} catatan
+          {{ formatNumber(totalRecords) }} {{ t('health.records') }}
         </VChip>
       </VCardTitle>
 
@@ -537,7 +547,7 @@ onMounted(async () => {
             {{ item.livestock?.farm?.name ?? '-' }}
           </div>
           <div class="text-caption text-medium-emphasis">
-            {{ item.livestock?.current_population ?? 0 }} ekor hidup
+            {{ t('health.liveBirds', { count: formatNumber(item.livestock?.current_population) }) }}
           </div>
         </template>
 
@@ -586,7 +596,7 @@ onMounted(async () => {
         <template #item.actions="{ item }">
           <div class="d-flex justify-center gap-2">
             <VBtn
-              v-if="canManage"
+              v-if="canUpdate"
               icon
               size="small"
               variant="outlined"
@@ -616,17 +626,17 @@ onMounted(async () => {
               color="light-gray"
             />
             <div class="text-subtitle-1 text-medium-emphasis mt-4">
-              Belum ada catatan kesehatan pada periode ini.
+              {{ t('health.noPeriodData') }}
             </div>
             <VBtn
-              v-if="canManage"
+              v-if="canCreate"
               color="primary"
               variant="tonal"
               prepend-icon="bx-plus"
               class="mt-4"
               @click="openCreateDialog"
             >
-              Tambah Catatan Pertama
+              {{ t('health.addFirst') }}
             </VBtn>
           </div>
         </template>
@@ -657,8 +667,8 @@ onMounted(async () => {
             :items="livestockOptions"
             item-title="title"
             item-value="id"
-            label="Populasi Ayam"
-            placeholder="Pilih populasi"
+            :label="t('health.livestock')"
+            :placeholder="t('health.choosePopulation')"
             required
             autofocus
           >
@@ -676,7 +686,7 @@ onMounted(async () => {
             :items="treatmentTypeOptions"
             item-title="title"
             item-value="value"
-            label="Jenis Perawatan"
+            :label="t('health.treatment')"
             class="mt-2"
             required
           />
@@ -688,8 +698,8 @@ onMounted(async () => {
             >
               <VTextField
                 v-model="form.medicine_name"
-                label="Obat / Vaksin"
-                placeholder="Misal: Vaksin ND"
+                :label="t('health.medicine')"
+                :placeholder="t('health.medicinePlaceholder')"
               />
             </VCol>
 
@@ -699,25 +709,25 @@ onMounted(async () => {
             >
               <VTextField
                 v-model="form.dosage"
-                label="Dosis"
-                placeholder="Misal: 0.5 ml/ekor"
+                :label="t('health.dosage')"
+                :placeholder="t('health.dosagePlaceholder')"
               />
             </VCol>
           </VRow>
 
           <VTextField
             v-model="form.date"
-            label="Tanggal Pelaksanaan"
+            :label="t('health.treatmentDate')"
             type="date"
             required
           />
 
           <VTextarea
             v-model="form.notes"
-            label="Catatan Tambahan"
+            :label="t('health.extraNotes')"
             rows="3"
             auto-grow
-            placeholder="Misal: Gejala klinis, waktu pemulihan, dll."
+            :placeholder="t('health.notesPlaceholder')"
           />
         </VCardText>
 
@@ -727,14 +737,14 @@ onMounted(async () => {
             variant="text"
             @click="dialog = false"
           >
-            Batal
+            {{ t('common.cancel') }}
           </VBtn>
           <VBtn
             color="primary"
             :loading="dialogLoading"
             @click="saveRecord"
           >
-            Simpan
+            {{ t('common.save') }}
           </VBtn>
         </VCardActions>
       </VCard>
@@ -746,9 +756,9 @@ onMounted(async () => {
       max-width="400"
     >
       <VCard>
-        <VCardTitle>Hapus Catatan Kesehatan?</VCardTitle>
+        <VCardTitle>{{ t('health.deleteTitle') }}</VCardTitle>
         <VCardText>
-          Catatan <strong>{{ deletingLabel }}</strong> akan dihapus permanen.
+          {{ t('health.deleteMessage', { name: deletingLabel }) }}
         </VCardText>
         <VCardActions>
           <VSpacer />
@@ -756,14 +766,14 @@ onMounted(async () => {
             variant="text"
             @click="deleteDialog = false"
           >
-            Batal
+            {{ t('common.cancel') }}
           </VBtn>
           <VBtn
             color="error"
             :loading="deleteLoading"
             @click="deleteRecord"
           >
-            Hapus
+            {{ t('common.delete') }}
           </VBtn>
         </VCardActions>
       </VCard>

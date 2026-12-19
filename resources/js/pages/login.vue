@@ -1,12 +1,14 @@
 <script setup>
 import AuthProvider from '@/views/pages/authentication/AuthProvider.vue'
 import { useAuthStore } from '@/stores/auth'
+import { useI18n } from 'vue-i18n'
 import logo from '@images/logo-erbyfarm.jfif'
 import authV1BottomShape from '@images/svg/auth-v1-bottom-shape.svg?url'
 import authV1TopShape from '@images/svg/auth-v1-top-shape.svg?url'
 
 const router = useRouter()
 const auth = useAuthStore()
+const { t } = useI18n()
 
 const form = ref({
   email: '',
@@ -27,7 +29,7 @@ async function onSubmit() {
   try {
     await auth.login(form.value)
 
-    snackbarMessage.value = 'Login berhasil. Selamat datang di Erbyfarm!'
+    snackbarMessage.value = t('auth.loginSuccess')
     snackbarType.value = 'success'
     showSnackbar.value = true
 
@@ -44,7 +46,7 @@ async function onSubmit() {
     fieldErrors.value = error.errors ?? {}
 
     if (!Object.keys(fieldErrors.value).length) {
-      snackbarMessage.value = error.data?.message ?? 'Login gagal. Periksa kembali email dan password Anda.'
+      snackbarMessage.value = error.data?.message ?? t('auth.loginFailed')
       snackbarType.value = 'error'
       showSnackbar.value = true
     }
@@ -88,10 +90,10 @@ async function onSubmit() {
 
         <VCardText>
           <h4 class="text-h4 mb-1">
-            Welcome to Erbyfarm! 👋🏻
+            {{ t('auth.welcome') }} 👋🏻
           </h4>
           <p class="mb-0">
-            Please sign-in to your account and start the adventure
+            {{ t('auth.signIn') }}
           </p>
         </VCardText>
 
@@ -103,7 +105,7 @@ async function onSubmit() {
                 <VTextField
                   v-model="form.email"
                   autofocus
-                  label="Email"
+                  :label="t('auth.email')"
                   type="email"
                   placeholder="johndoe@email.com"
                   :error-messages="fieldErrors.email"
@@ -114,7 +116,7 @@ async function onSubmit() {
               <VCol cols="12">
                 <VTextField
                   v-model="form.password"
-                  label="Password"
+                  :label="t('auth.password')"
                   placeholder="············"
                   :type="isPasswordVisible ? 'text' : 'password'"
                   autocomplete="current-password"
@@ -127,7 +129,7 @@ async function onSubmit() {
                 <div class="d-flex justify-center my-6">
                   <VCheckbox
                     v-model="form.remember"
-                    label="Remember me"
+                    :label="t('auth.remember')"
                   />
                 </div>
 
@@ -138,7 +140,7 @@ async function onSubmit() {
                   :loading="auth.loading"
                   :disabled="auth.loading"
                 >
-                  Login
+                  {{ t('auth.login') }}
                 </VBtn>
               </VCol>
             </VRow>

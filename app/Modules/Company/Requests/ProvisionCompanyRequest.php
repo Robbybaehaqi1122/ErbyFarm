@@ -26,6 +26,14 @@ class ProvisionCompanyRequest extends FormRequest
             'admin_name' => ['required', 'string', 'max:255'],
             'admin_email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
             'admin_password' => ['required', 'string', 'confirmed', Password::defaults()],
+            'admin_phone' => ['nullable', 'string', 'max:255'],
+            'admin_address' => ['nullable', 'string'],
+            'admin_state' => ['nullable', 'string', 'max:255'],
+            'admin_zip_code' => ['nullable', 'string', 'max:20'],
+            'admin_country' => ['nullable', 'string', 'max:255'],
+            'admin_language' => ['nullable', 'string', 'max:255'],
+            'admin_timezone' => ['nullable', 'string', 'max:255'],
+            'admin_currency' => ['nullable', 'string', 'max:10'],
         ];
     }
 }

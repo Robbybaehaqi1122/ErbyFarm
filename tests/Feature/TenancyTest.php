@@ -6,9 +6,11 @@ use App\Modules\Company\Models\Company;
 use App\Modules\Farm\Models\Farm;
 use App\Modules\Inventory\Models\Inventory;
 use App\Modules\User\Database\Seeders\RoleSeeder;
+use App\Modules\User\Enums\ModulePermission;
 use App\Modules\User\Enums\Role;
 use App\Modules\User\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Gate;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -37,17 +39,53 @@ class TenancyTest extends TestCase
             'admin_email' => 'north-admin@example.com',
             'admin_password' => 'secure-password',
             'admin_password_confirmation' => 'secure-password',
+            'admin_phone' => '+62 812 3456 7890',
+            'admin_address' => 'Jl. Peternakan No. 12',
+            'admin_state' => 'Jawa Barat',
+            'admin_zip_code' => '40123',
+            'admin_country' => 'Indonesia',
+            'admin_language' => 'Indonesian',
+            'admin_timezone' => '(GMT+07:00) Jakarta',
+            'admin_currency' => 'IDR',
         ]);
 
         $response->assertCreated()
             ->assertJsonPath('company.name', 'North Farm')
-            ->assertJsonPath('admin.roles.0', Role::Admin->value);
+            ->assertJsonPath('admin.roles.0', Role::Admin->value)
+            ->assertJsonPath('admin.organization', 'North Farm')
+            ->assertJsonPath('admin.phone', '+62 812 3456 7890')
+            ->assertJsonPath('admin.address', 'Jl. Peternakan No. 12')
+            ->assertJsonPath('admin.state', 'Jawa Barat')
+            ->assertJsonPath('admin.zip_code', '40123')
+            ->assertJsonPath('admin.country', 'Indonesia')
+            ->assertJsonPath('admin.language', 'Indonesian')
+            ->assertJsonPath('admin.timezone', '(GMT+07:00) Jakarta')
+            ->assertJsonPath('admin.currency', 'IDR');
 
         $companyId = $response->json('company.id');
         $this->assertDatabaseHas('users', [
             'email' => 'north-admin@example.com',
             'company_id' => $companyId,
         ]);
+    }
+
+    public function test_company_provisioning_keeps_admin_profile_fields_optional(): void
+    {
+        $developer = User::factory()->create();
+        $developer->assignRole(Role::Developer->value);
+
+        Sanctum::actingAs($developer);
+
+        $this->postJson('/api/companies', [
+            'name' => 'Basic Farm',
+            'admin_name' => 'Basic Admin',
+            'admin_email' => 'basic-admin@example.com',
+            'admin_password' => 'secure-password',
+            'admin_password_confirmation' => 'secure-password',
+        ])->assertCreated()
+            ->assertJsonPath('admin.phone', null)
+            ->assertJsonPath('admin.address', null)
+            ->assertJsonPath('admin.country', null);
     }
 
     public function test_company_admin_can_only_manage_users_in_their_company(): void
@@ -90,6 +128,97 @@ class TenancyTest extends TestCase
         $this->patchJson("/api/users/{$otherUser->id}/password", [
             'password' => 'another-password',
             'password_confirmation' => 'another-password',
+        ])->assertForbidden();
+    }
+
+    public function test_developer_can_configure_and_reset_per_user_module_access(): void
+    {
+        $company = Company::query()->where('slug', 'erby-lintas-inovasi')->firstOrFail();
+
+        $developer = User::factory()->create();
+        $developer->assignRole(Role::Developer->value);
+
+        $operator = User::factory()->create(['company_id' => $company->id]);
+        $operator->assignRole(Role::Operator->value);
+
+        $farm = Farm::create([
+            'company_id' => $company->id,
+            'name' => 'Permission Test Farm',
+            'capacity' => 100,
+            'status' => 'active',
+        ]);
+
+        Sanctum::actingAs($developer);
+
+        $this->putJson("/api/users/{$operator->id}/permissions", [
+            'permissions' => [
+                ModulePermission::FarmsView->value,
+            ],
+        ])->assertOk()
+            ->assertJsonPath('user.permissions_configured', true)
+            ->assertJsonPath('user.module_permissions.0', ModulePermission::FarmsView->value);
+
+        $this->getJson("/api/users/{$operator->id}/permissions")
+            ->assertOk()
+            ->assertJsonPath('user.module_permissions.0', ModulePermission::FarmsView->value);
+
+        $this->assertFalse($operator->fresh()->canAccessModule('farms', 'create'));
+        $this->assertFalse(Gate::forUser($operator->fresh())->allows('create', Farm::class));
+
+        Sanctum::actingAs($operator->fresh());
+        $this->assertSame($operator->id, auth('sanctum')->id());
+
+        $this->getJson('/api/auth/me')->assertJsonPath('user.id', $operator->id);
+        $this->getJson('/api/farms')->assertOk();
+        $this->postJson('/api/farms', [
+            'name' => 'Restricted Farm',
+            'capacity' => 100,
+            'status' => 'active',
+        ])->assertForbidden();
+        $this->patchJson("/api/farms/{$farm->id}", ['notes' => 'No edit'])
+            ->assertForbidden();
+        $this->deleteJson("/api/farms/{$farm->id}")->assertForbidden();
+
+        Sanctum::actingAs($developer);
+
+        $this->deleteJson("/api/users/{$operator->id}/permissions")
+            ->assertOk()
+            ->assertJsonPath('user.permissions_configured', false)
+            ->assertJsonPath('user.module_permissions', []);
+
+        Sanctum::actingAs($operator->fresh());
+
+        $this->postJson('/api/farms', [
+            'name' => 'Default Access Farm',
+            'capacity' => 100,
+            'status' => 'active',
+        ])->assertCreated();
+        $this->deleteJson("/api/farms/{$farm->id}")->assertForbidden();
+
+        Sanctum::actingAs($developer);
+
+        $this->putJson("/api/users/{$operator->id}/permissions", [
+            'permissions' => [
+                ModulePermission::FarmsView->value,
+                ModulePermission::FarmsUpdate->value,
+                ModulePermission::FarmsDelete->value,
+            ],
+        ])->assertOk();
+
+        Sanctum::actingAs($operator->fresh());
+
+        $this->patchJson("/api/farms/{$farm->id}", ['notes' => 'Updated by custom access'])
+            ->assertOk()
+            ->assertJsonPath('notes', 'Updated by custom access');
+        $this->deleteJson("/api/farms/{$farm->id}")->assertOk();
+        $this->postJson('/api/farms', [
+            'name' => 'Create Not Granted',
+            'capacity' => 100,
+            'status' => 'active',
+        ])->assertForbidden();
+
+        $this->putJson("/api/users/{$operator->id}/permissions", [
+            'permissions' => [],
         ])->assertForbidden();
     }
 

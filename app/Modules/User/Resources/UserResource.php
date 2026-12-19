@@ -35,6 +35,10 @@ class UserResource extends JsonResource
             'is_active' => $this->is_active,
             'roles' => $this->getRoleNames(),
             'permissions' => $this->getPermissionNames(),
+            'permissions_configured' => (bool) $this->permissions_configured,
+            'module_permissions' => $this->permissions_configured
+                ? $this->getDirectPermissions()->pluck('name')->values()
+                : [],
             'created_at' => $this->created_at,
         ];
     }

@@ -56,6 +56,14 @@ class CompanyController extends Controller
                 'email' => $validated['admin_email'],
                 'password' => $validated['admin_password'],
                 'organization' => $company->name,
+                'phone' => $validated['admin_phone'] ?? null,
+                'address' => $validated['admin_address'] ?? null,
+                'state' => $validated['admin_state'] ?? null,
+                'zip_code' => $validated['admin_zip_code'] ?? null,
+                'country' => $validated['admin_country'] ?? null,
+                'language' => $validated['admin_language'] ?? null,
+                'timezone' => $validated['admin_timezone'] ?? null,
+                'currency' => $validated['admin_currency'] ?? null,
                 'is_active' => true,
             ]);
 

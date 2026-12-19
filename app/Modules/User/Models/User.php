@@ -61,6 +61,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'permissions_configured' => 'boolean',
         ];
     }
 
@@ -86,5 +87,26 @@ class User extends Authenticatable
     public function canAccessCompany(int $companyId): bool
     {
         return $this->hasRole(Role::Developer->value) || $this->company_id === $companyId;
+    }
+
+    /**
+     * Check explicit per-user access, falling back to the existing role defaults.
+     */
+    public function canAccessModule(string $module, string $action): bool
+    {
+        if ($this->hasRole(Role::Developer->value)) {
+            return true;
+        }
+
+        if ($this->permissions_configured) {
+            return $this->getDirectPermissions()->contains('name', "{$module}.{$action}");
+        }
+
+        return match ($action) {
+            'view' => $this->hasRole([Role::Admin->value, Role::Operator->value, Role::Viewer->value]),
+            'create', 'update' => $this->hasRole([Role::Admin->value, Role::Operator->value]),
+            'delete' => $this->hasRole(Role::Admin->value),
+            default => false,
+        };
     }
 }

@@ -1,22 +1,24 @@
 <script setup>
 import { useAuthStore } from '@/stores/auth'
 import avatar1 from '@images/avatars/avatar-1.png'
+import { useI18n } from 'vue-i18n'
 
 const router = useRouter()
 const auth = useAuthStore()
+const { t } = useI18n()
 
-const displayName = computed(() => auth.user?.name ?? 'Guest')
+const displayName = computed(() => auth.user?.name ?? t('profile.guest'))
 const avatarSrc = computed(() => auth.user?.avatar_url || avatar1)
 
 const roleLabel = computed(() => {
   const labels = {
-    admin: 'Admin / Owner',
-    operator: 'Operator Kandang',
-    viewer: 'Viewer / Staff',
-    developer: 'Superadmin / Developer',
+    admin: t('profile.admin'),
+    operator: t('profile.operator'),
+    viewer: t('profile.viewer'),
+    developer: t('profile.developer'),
   }
 
-  return auth.roles.map(role => labels[role] ?? role).join(', ') || 'Member'
+  return auth.roles.map(role => labels[role] ?? role).join(', ') || t('profile.member')
 })
 
 async function logout() {
@@ -77,7 +79,7 @@ async function logout() {
           </VListItem>
           <VDivider class="my-2" />
 
-          <!-- 👉 Profile (Account, Security & Notifications) -->
+          <!-- Profile -->
           <VListItem
             link
             to="/account-settings"
@@ -90,7 +92,7 @@ async function logout() {
               />
             </template>
 
-            <VListItemTitle>Profile</VListItemTitle>
+            <VListItemTitle>{{ t('profile.title') }}</VListItemTitle>
           </VListItem>
 
           <!-- Divider -->
@@ -109,7 +111,7 @@ async function logout() {
               />
             </template>
 
-            <VListItemTitle>Logout</VListItemTitle>
+            <VListItemTitle>{{ t('profile.logout') }}</VListItemTitle>
           </VListItem>
         </VList>
       </VMenu>
