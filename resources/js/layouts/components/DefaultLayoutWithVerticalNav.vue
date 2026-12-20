@@ -1,6 +1,7 @@
 <script setup>
 import NavItems from '@/layouts/components/NavItems.vue'
-import logoErbyfarm from '@images/logo-erbyfarm.jfif'
+import poultryosBanner from '@images/poultryos-banner.png'
+import poultryosBannerSmall from '@images/poultryos-banner-small.png'
 import VerticalNavLayout from '@layouts/components/VerticalNavLayout.vue'
 import Footer from '@/layouts/components/Footer.vue'
 import NavbarThemeSwitcher from '@/layouts/components/NavbarThemeSwitcher.vue'
@@ -60,9 +61,14 @@ const { t } = useI18n()
         class="app-logo app-title-wrapper"
       >
         <img
-          :src="logoErbyfarm"
-          alt="Erbyfarm logo"
-          class="app-logo-img"
+          :src="poultryosBanner"
+          alt="PoultryOS"
+          class="app-logo-banner app-logo-banner-full"
+        >
+        <img
+          :src="poultryosBannerSmall"
+          alt="PoultryOS"
+          class="app-logo-banner app-logo-banner-small"
         >
       </RouterLink>
 
@@ -110,10 +116,33 @@ const { t } = useI18n()
     text-transform: uppercase;
   }
 
-  .app-logo-img {
-    block-size: 48px;
-    inline-size: auto;
+  .app-logo-banner {
+    display: block;
+    max-inline-size: 100%;
     object-fit: contain;
   }
+
+  .app-logo-banner-full {
+    inline-size: 212px;
+  }
+
+  .app-logo-banner-small {
+    display: none;
+    inline-size: 64px;
+  }
+}
+
+:global(.layout-vertical-nav-collapsed .layout-vertical-nav:not(:hover) .app-logo-banner-full) {
+  display: none;
+}
+
+:global(.layout-vertical-nav-collapsed .layout-vertical-nav:not(:hover) .app-logo-banner-small) {
+  display: block;
+}
+
+:global(.v-theme--dark) .app-logo {
+  padding: 4px 8px;
+  border-radius: 8px;
+  background-color: #fff;
 }
 </style>

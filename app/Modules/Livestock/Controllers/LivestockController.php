@@ -22,10 +22,15 @@ class LivestockController extends Controller
         $search = $request->string('search')->trim()->toString();
 
         $livestocks = Livestock::query()
-            ->with('farm:id,name,capacity,status')
+            ->with(['farm:id,name,farm_code,capacity,status', 'house:id,farm_id,name,code,capacity'])
             ->when($search !== '', function ($query) use ($search): void {
-                $query->whereHas('farm', function ($query) use ($search): void {
-                    $query->where('name', 'like', "%{$search}%");
+                $query->where(function ($query) use ($search): void {
+                    $query->whereHas('farm', function ($query) use ($search): void {
+                        $query->where('name', 'like', "%{$search}%");
+                    })->orWhereHas('house', function ($query) use ($search): void {
+                        $query->where('name', 'like', "%{$search}%")
+                            ->orWhere('code', 'like', "%{$search}%");
+                    });
                 });
             })
             ->when($request->filled('farm_id'), function ($query) use ($request): void {
@@ -47,10 +52,25 @@ class LivestockController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
-        Gate::authorize('create', Livestock::class);
+        $user = $request->user();
+        $isDeveloper = $user->hasRole('developer');
+        $companyId = $isDeveloper
+            ? $request->input('company_id', $user->company_id)
+            : $user->company_id;
 
         $validated = $request->validate([
-            'farm_id' => ['required', 'integer', Rule::exists('farms', 'id')->where('company_id', $request->user()->company_id)],
+            'company_id' => $isDeveloper
+                ? ['required', 'integer', Rule::exists('companies', 'id')]
+                : ['sometimes', 'integer', Rule::in([$user->company_id])],
+            'farm_id' => ['required', 'integer', Rule::exists('farms', 'id')->where('company_id', $companyId)],
+            'house_id' => [
+                'sometimes',
+                'nullable',
+                'integer',
+                Rule::exists('houses', 'id')
+                    ->where('company_id', $companyId)
+                    ->where('farm_id', $request->input('farm_id')),
+            ],
             'initial_population' => ['required', 'integer', 'min:1'],
             'current_population' => ['nullable', 'integer', 'min:0'],
             'entry_date' => ['required', 'date'],
@@ -58,12 +78,21 @@ class LivestockController extends Controller
             'status' => ['required', Rule::in(Livestock::statuses())],
         ]);
 
+        $companyId = $validated['company_id'] ?? $companyId;
+        Gate::authorize('create', [Livestock::class, $companyId]);
+
         $validated['current_population'] ??= $validated['initial_population'];
         $validated['age_weeks'] ??= $this->ageInWeeks($validated['entry_date']);
 
-        $livestock = Livestock::create($validated);
+        $livestock = Livestock::create([
+            ...$validated,
+            'company_id' => $companyId,
+        ]);
 
-        return response()->json($livestock->load('farm:id,name,capacity,status'), 201);
+        return response()->json($livestock->load([
+            'farm:id,name,farm_code,capacity,status',
+            'house:id,farm_id,name,code,capacity',
+        ]), 201);
     }
 
     /**
@@ -73,7 +102,10 @@ class LivestockController extends Controller
     {
         Gate::authorize('view', $livestock);
 
-        return response()->json($livestock->load('farm:id,name,capacity,status'));
+        return response()->json($livestock->load([
+            'farm:id,name,farm_code,capacity,status',
+            'house:id,farm_id,name,code,capacity',
+        ]));
     }
 
     /**
@@ -83,8 +115,17 @@ class LivestockController extends Controller
     {
         Gate::authorize('update', $livestock);
 
+        $farmId = $request->input('farm_id', $livestock->farm_id);
         $validated = $request->validate([
             'farm_id' => ['sometimes', 'integer', Rule::exists('farms', 'id')->where('company_id', $livestock->company_id)],
+            'house_id' => [
+                'sometimes',
+                'nullable',
+                'integer',
+                Rule::exists('houses', 'id')
+                    ->where('company_id', $livestock->company_id)
+                    ->where('farm_id', $farmId),
+            ],
             'initial_population' => ['sometimes', 'integer', 'min:1'],
             'current_population' => ['sometimes', 'integer', 'min:0'],
             'entry_date' => ['sometimes', 'date'],
@@ -92,13 +133,20 @@ class LivestockController extends Controller
             'status' => ['sometimes', Rule::in(Livestock::statuses())],
         ]);
 
+        if (array_key_exists('farm_id', $validated) && ! array_key_exists('house_id', $validated)) {
+            $validated['house_id'] = null;
+        }
+
         if (array_key_exists('entry_date', $validated) && ! array_key_exists('age_weeks', $validated)) {
             $validated['age_weeks'] = $this->ageInWeeks($validated['entry_date']);
         }
 
         $livestock->update($validated);
 
-        return response()->json($livestock->load('farm:id,name,capacity,status'));
+        return response()->json($livestock->load([
+            'farm:id,name,farm_code,capacity,status',
+            'house:id,farm_id,name,code,capacity',
+        ]));
     }
 
     /**

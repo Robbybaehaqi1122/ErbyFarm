@@ -2,13 +2,13 @@
 import AuthProvider from '@/views/pages/authentication/AuthProvider.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useI18n } from 'vue-i18n'
-import logo from '@images/logo-erbyfarm.jfif'
 import authV1BottomShape from '@images/svg/auth-v1-bottom-shape.svg?url'
 import authV1TopShape from '@images/svg/auth-v1-top-shape.svg?url'
 
 const router = useRouter()
 const auth = useAuthStore()
 const { t } = useI18n()
+const logo = '/images/poultryos-icon.png'
 
 const form = ref({
   email: '',
@@ -82,7 +82,7 @@ async function onSubmit() {
           >
             <img
               :src="logo"
-              alt="Erbyfarm logo"
+              alt="PoultryOS"
               class="app-logo-img"
             >
           </RouterLink>

@@ -35,6 +35,18 @@ export const routes = [
         meta: { module: 'farms' },
       },
       {
+        path: 'farms/:farmId',
+        name: 'farm-detail',
+        component: () => import('@/pages/farm/show.vue'),
+        meta: { module: 'farms' },
+      },
+      {
+        path: 'farms/:farmId/houses/:houseId',
+        name: 'house-view',
+        component: () => import('@/pages/farm/house-view.vue'),
+        meta: { module: 'houses' },
+      },
+      {
         path: 'livestocks',
         name: 'livestocks',
         component: () => import('@/pages/livestock/index.vue'),

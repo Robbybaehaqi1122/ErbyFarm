@@ -8,6 +8,10 @@ enum ModulePermission: string
     case FarmsCreate = 'farms.create';
     case FarmsUpdate = 'farms.update';
     case FarmsDelete = 'farms.delete';
+    case HousesView = 'houses.view';
+    case HousesCreate = 'houses.create';
+    case HousesUpdate = 'houses.update';
+    case HousesDelete = 'houses.delete';
     case LivestockView = 'livestock.view';
     case LivestockCreate = 'livestock.create';
     case LivestockUpdate = 'livestock.update';

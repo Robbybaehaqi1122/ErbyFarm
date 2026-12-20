@@ -8,12 +8,15 @@ import { defineConfig } from 'vite'
 import vuetify from 'vite-plugin-vuetify'
 import svgLoader from 'vite-svg-loader'
 import { sentryVitePlugin } from '@sentry/vite-plugin'
+import { templateCompilerOptions } from '@tresjs/core'
 
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [
     vue({
+      ...templateCompilerOptions,
       template: {
+        ...templateCompilerOptions.template,
         transformAssetUrls: {
           base: null,
           includeAbsolute: false,

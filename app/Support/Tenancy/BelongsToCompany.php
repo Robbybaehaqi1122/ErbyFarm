@@ -16,10 +16,14 @@ trait BelongsToCompany
         static::addGlobalScope(new CompanyScope);
 
         static::creating(function ($model): void {
-            $companyId = Auth::user()?->company_id;
+            $user = Auth::user();
 
-            if ($companyId) {
-                $model->company_id = $companyId;
+            if ($user?->hasRole('developer') && $model->company_id !== null) {
+                return;
+            }
+
+            if ($user?->company_id) {
+                $model->company_id = $user->company_id;
             }
         });
     }

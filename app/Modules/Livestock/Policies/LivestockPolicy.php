@@ -18,9 +18,13 @@ class LivestockPolicy
     /**
      * Determine whether the user can create livestock records.
      */
-    public function create(User $user): bool
+    public function create(User $user, ?int $companyId = null): bool
     {
-        return $user->company_id !== null && $user->canAccessModule('livestock', 'create');
+        $hasCompanyContext = $user->hasRole('developer')
+            ? $companyId !== null
+            : $user->company_id !== null;
+
+        return $hasCompanyContext && $user->canAccessModule('livestock', 'create');
     }
 
     /**

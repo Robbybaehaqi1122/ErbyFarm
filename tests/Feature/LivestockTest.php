@@ -83,7 +83,7 @@ class LivestockTest extends TestCase
         $this->assertDatabaseMissing('livestocks', ['id' => $livestock->id]);
     }
 
-    public function test_deleting_a_farm_cascades_its_livestock(): void
+    public function test_farm_deletion_is_blocked_while_livestock_is_assigned(): void
     {
         $livestock = Livestock::create([
             'farm_id' => $this->farm->id,
@@ -94,8 +94,12 @@ class LivestockTest extends TestCase
             'status' => 'active',
         ]);
 
-        $this->farm->delete();
+        $this->deleteJson("/api/farms/{$this->farm->id}")
+            ->assertStatus(409)
+            ->assertJsonFragment([
+                'message' => 'This farm cannot be deleted while it contains houses or livestock.',
+            ]);
 
-        $this->assertDatabaseMissing('livestocks', ['id' => $livestock->id]);
+        $this->assertDatabaseHas('livestocks', ['id' => $livestock->id]);
     }
 }

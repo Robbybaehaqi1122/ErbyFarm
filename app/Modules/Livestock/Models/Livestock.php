@@ -3,6 +3,7 @@
 namespace App\Modules\Livestock\Models;
 
 use App\Modules\Farm\Models\Farm;
+use App\Modules\Farm\Models\House;
 use App\Modules\Health\Models\HealthRecord;
 use App\Modules\Production\Models\DailyProduction;
 use App\Support\Tenancy\BelongsToCompany;
@@ -23,6 +24,7 @@ class Livestock extends Model
     protected $fillable = [
         'company_id',
         'farm_id',
+        'house_id',
         'initial_population',
         'current_population',
         'entry_date',
@@ -40,6 +42,7 @@ class Livestock extends Model
         return [
             'company_id' => 'integer',
             'farm_id' => 'integer',
+            'house_id' => 'integer',
             'initial_population' => 'integer',
             'current_population' => 'integer',
             'entry_date' => 'date',
@@ -53,6 +56,11 @@ class Livestock extends Model
     public function farm(): BelongsTo
     {
         return $this->belongsTo(Farm::class);
+    }
+
+    public function house(): BelongsTo
+    {
+        return $this->belongsTo(House::class);
     }
 
     /**

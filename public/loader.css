@@ -1,79 +1,49 @@
-body {
-  margin: 0;
-}
-
-html {
-  overflow-x: hidden;
-  overflow-y: scroll;
-}
-
+body { margin: 0; }
+html { overflow-x: hidden; }
 #loading-bg {
-  position: absolute;
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: var(--initial-loader-bg, #fff);
-  block-size: 100%;
-  gap: 1rem 0;
-  inline-size: 100%;
+  background: #fff;
+  font-family: Arial, Helvetica, sans-serif;
+  text-align: center;
 }
-
-.loading {
-  position: relative;
+.poultry-loader-ring {
   box-sizing: border-box;
-  border: 3px solid transparent;
+  display: grid;
+  place-items: center;
+  width: 108px;
+  height: 108px;
+  border: 3px solid #eee9f7;
+  border-top-color: #7255ad;
+  border-right-color: #7255ad;
   border-radius: 50%;
-  block-size: 50px;
-  inline-size: 50px;
+  animation: poultry-spin 1.7s linear infinite;
 }
-
-.loading .effect-1,
-.loading .effect-2,
-.loading .effect-3 {
-  position: absolute;
-  box-sizing: border-box;
-  border: 3px solid transparent;
-  border-radius: 50%;
-  block-size: 100%;
-  border-inline-start: 3px solid var(--initial-loader-color, #eee);
-  inline-size: 100%;
+.poultry-loader-icon {
+  display: block;
+  width: 66px;
+  height: 66px;
+  object-fit: contain;
+  animation: poultry-counter-spin 1.7s linear infinite;
 }
-
-.loading .effect-1 {
-  animation: rotate 1s ease infinite;
+.poultry-loader-brand {
+  margin-top: 22px;
+  color: #211d4d;
+  font-size: 25px;
+  font-weight: 750;
+  letter-spacing: -0.7px;
 }
-
-.loading .effect-2 {
-  animation: rotate-opacity 1s ease infinite 0.1s;
-}
-
-.loading .effect-3 {
-  animation: rotate-opacity 1s ease infinite 0.2s;
-}
-
-.loading .effects {
-  transition: all 0.3s ease;
-}
-
-@keyframes rotate {
-  0% {
-    transform: rotate(0deg);
-  }
-
-  100% {
-    transform: rotate(1turn);
-  }
-}
-
-@keyframes rotate-opacity {
-  0% {
-    opacity: 0.1;
-    transform: rotate(0deg);
-  }
-
-  100% {
-    opacity: 1;
-    transform: rotate(1turn);
-  }
+.poultry-loader-brand span, .poultry-loader-dots { color: #7255ad; }
+.poultry-loader-caption { margin: 8px 0 0; color: #77718b; font-size: 13px; }
+.poultry-loader-dots { display: inline-block; letter-spacing: 2px; animation: poultry-pulse 1s ease-in-out infinite; }
+@keyframes poultry-spin { to { transform: rotate(360deg); } }
+@keyframes poultry-counter-spin { to { transform: rotate(-360deg); } }
+@keyframes poultry-pulse { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) {
+  .poultry-loader-ring, .poultry-loader-icon, .poultry-loader-dots { animation: none; }
 }

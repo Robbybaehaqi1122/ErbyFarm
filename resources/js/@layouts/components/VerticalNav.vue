@@ -1,7 +1,8 @@
 <script setup>
 import { PerfectScrollbar } from 'vue3-perfect-scrollbar'
 import { useDisplay } from 'vuetify'
-import logoErbyfarm from '@images/logo-erbyfarm.jfif'
+import poultryosBanner from '@images/poultryos-banner.png'
+import poultryosBannerSmall from '@images/poultryos-banner-small.png'
 
 const props = defineProps({
   tag: {
@@ -61,9 +62,14 @@ const handleNavScroll = evt => {
           class="app-logo app-title-wrapper"
         >
           <img
-            :src="logoErbyfarm"
-            alt="Erbyfarm logo"
-            class="app-logo-img"
+            :src="poultryosBanner"
+            alt="PoultryOS"
+            class="app-logo-banner app-logo-banner-full"
+          >
+          <img
+            :src="poultryosBannerSmall"
+            alt="PoultryOS"
+            class="app-logo-banner app-logo-banner-small"
           >
         </RouterLink>
       </slot>
@@ -101,11 +107,35 @@ const handleNavScroll = evt => {
     text-transform: uppercase;
   }
 
-  .app-logo-img {
-    block-size: 48px;
-    inline-size: auto;
+  .app-logo-banner {
+    display: block;
+    max-inline-size: 100%;
     object-fit: contain;
   }
+
+  .app-logo-banner-full {
+    inline-size: 212px;
+  }
+
+  .app-logo-banner-small {
+    display: none;
+    inline-size: 64px;
+  }
+
+}
+
+:global(.layout-vertical-nav-collapsed .layout-vertical-nav:not(:hover) .app-logo-banner-full) {
+  display: none;
+}
+
+:global(.layout-vertical-nav-collapsed .layout-vertical-nav:not(:hover) .app-logo-banner-small) {
+  display: block;
+}
+
+:global(.v-theme--dark) .app-logo {
+  padding: 4px 8px;
+  border-radius: 8px;
+  background-color: #fff;
 }
 </style>
 

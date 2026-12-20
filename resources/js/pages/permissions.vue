@@ -26,6 +26,7 @@ const actions = computed(() => [
 
 const modules = computed(() => [
   { key: 'farms', title: t('permissions.modules.farms'), actions: actions.value },
+  { key: 'houses', title: t('permissions.modules.houses'), actions: actions.value },
   { key: 'livestock', title: t('permissions.modules.livestock'), actions: actions.value },
   { key: 'production', title: t('permissions.modules.production'), actions: actions.value },
   { key: 'reports', title: t('permissions.modules.reports'), actions: actions.value.slice(0, 1) },
@@ -41,10 +42,19 @@ const selectedCompanyName = computed(() => companies.value.find(company => compa
   ?? auth.user?.organization
   ?? '')
 
-const roleName = computed(() => {
-  const role = selectedUser.value?.roles?.[0]
+const roleLabel = roles => {
+  const role = roles?.[0]
 
-  return role ? t(`permissions.roles.${role}`) : ''
+  return role ? t(`permissions.roles.${role}`) : t('permissions.unknownRole')
+}
+
+const selectableUsers = computed(() => users.value.map(user => ({
+  ...user,
+  displayName: `${user.name} (${roleLabel(user.roles)})`,
+})))
+
+const roleName = computed(() => {
+  return selectedUser.value ? roleLabel(selectedUser.value.roles) : ''
 })
 
 const defaultPermissionsForRole = roles => {
@@ -253,8 +263,8 @@ onMounted(async () => {
           >
             <VSelect
               :model-value="selectedUserId"
-              :items="users"
-              item-title="name"
+              :items="selectableUsers"
+              item-title="displayName"
               item-value="id"
               :label="t('permissions.user')"
               :placeholder="t('permissions.chooseUser')"
@@ -278,9 +288,18 @@ onMounted(async () => {
             variant="tonal"
             class="mb-4"
           >
-            {{ isConfigured
-              ? t('permissions.customAccess')
-              : t('permissions.defaultAccess', { role: roleName }) }}
+            <div class="d-flex align-center flex-wrap gap-2">
+              <VChip
+                color="primary"
+                size="small"
+                variant="tonal"
+              >
+                {{ roleName }}
+              </VChip>
+              <span>{{ isConfigured
+                ? t('permissions.customAccess')
+                : t('permissions.defaultAccess', { role: roleName }) }}</span>
+            </div>
           </VAlert>
 
           <div class="overflow-x-auto">

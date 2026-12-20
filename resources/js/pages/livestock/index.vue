@@ -22,6 +22,7 @@ const formError = ref('')
 // Table data
 const livestocks = ref([])
 const farms = ref([])
+const houses = ref([])
 const editingId = ref(null)
 const deletingName = ref('')
 const dialogTitleKey = ref('livestock.add')
@@ -38,6 +39,7 @@ const today = () => new Date().toISOString().slice(0, 10)
 const emptyForm = () => ({
   id: null,
   farm_id: null,
+  house_id: null,
   initial_population: '',
   current_population: '',
   entry_date: today(),
@@ -66,7 +68,7 @@ const statusColors = {
 }
 
 const headers = computed(() => [
-  { title: t('livestock.farm'), key: 'farm', align: 'start', sortable: false },
+  { title: t('livestock.house'), key: 'farm', align: 'start', sortable: false },
   { title: t('livestock.population'), key: 'population', align: 'start', sortable: false },
   { title: t('livestock.entryDate'), key: 'entry_date', align: 'center' },
   { title: t('livestock.age'), key: 'age_weeks', align: 'center' },
@@ -78,7 +80,10 @@ const filteredLivestocks = computed(() => {
   const search = filters.value.search.trim().toLowerCase()
 
   return livestocks.value.filter(item => {
-    const matchesSearch = !search || (item.farm?.name ?? '').toLowerCase().includes(search)
+    const matchesSearch = !search
+      || (item.farm?.name ?? '').toLowerCase().includes(search)
+      || (item.house?.name ?? '').toLowerCase().includes(search)
+
     const matchesFarm = !filters.value.farmId || item.farm_id === filters.value.farmId
     const matchesStatus = !filters.value.status || item.status === filters.value.status
 
@@ -154,6 +159,30 @@ const fetchFarms = async () => {
   }
 }
 
+const fetchHouses = async farmId => {
+  houses.value = []
+
+  if (!farmId)
+    return
+
+  try {
+    const response = await http.get(`/api/farms/${farmId}/houses?per_page=200`)
+
+    houses.value = response.data ?? response ?? []
+  }
+  catch (error) {
+    console.error(error)
+    formError.value = error.data?.message ?? t('livestock.loadHousesFailed')
+  }
+}
+
+const changeFarm = async farmId => {
+  form.value.farm_id = farmId
+  form.value.house_id = null
+  formError.value = ''
+  await fetchHouses(farmId)
+}
+
 const resetFilters = () => {
   filters.value = { search: '', farmId: null, status: null }
 }
@@ -163,9 +192,11 @@ const openCreateDialog = () => {
   dialogTitleKey.value = 'livestock.add'
   formError.value = ''
   form.value = emptyForm()
+  houses.value = []
 
   if (farms.value.length === 1) {
     form.value.farm_id = farms.value[0].id
+    fetchHouses(form.value.farm_id)
   }
 
   dialog.value = true
@@ -178,19 +209,21 @@ const openEditDialog = item => {
   form.value = {
     id: item.id,
     farm_id: item.farm_id,
+    house_id: item.house_id,
     initial_population: item.initial_population,
     current_population: item.current_population,
     entry_date: String(item.entry_date ?? '').slice(0, 10),
     age_weeks: item.age_weeks,
     status: item.status,
   }
+  fetchHouses(item.farm_id)
   dialog.value = true
 }
 
 const saveLivestock = async () => {
   formError.value = ''
 
-  if (!form.value.farm_id || !form.value.initial_population || !form.value.entry_date) {
+  if (!form.value.farm_id || !form.value.house_id || !form.value.initial_population || !form.value.entry_date) {
     formError.value = t('livestock.required')
 
     return
@@ -206,10 +239,15 @@ const saveLivestock = async () => {
 
     const payload = {
       farm_id: form.value.farm_id,
+      house_id: form.value.house_id,
       initial_population: initialPopulation,
       current_population: currentPopulation,
       entry_date: form.value.entry_date,
       status: form.value.status,
+    }
+
+    if (auth.isDeveloper) {
+      payload.company_id = farms.value.find(farm => farm.id === form.value.farm_id)?.company_id
     }
 
     if (form.value.age_weeks !== '' && form.value.age_weeks !== null) {
@@ -500,10 +538,13 @@ onMounted(() => {
       >
         <template #item.farm="{ item }">
           <div class="font-weight-medium">
-            {{ item.farm?.name ?? '-' }}
+            {{ item.house?.name ?? item.farm?.name ?? '-' }}
           </div>
           <div class="text-caption text-medium-emphasis">
-            {{ t('livestock.capacityBirds', { count: formatNumber(item.farm?.capacity) }) }}
+            {{ item.farm?.name }}<span v-if="item.house?.code"> · {{ item.house.code }}</span>
+          </div>
+          <div class="text-caption text-medium-emphasis">
+            {{ t('livestock.capacityBirds', { count: formatNumber(item.house?.capacity ?? item.farm?.capacity) }) }}
           </div>
         </template>
 
@@ -624,6 +665,7 @@ onMounted(() => {
             :placeholder="t('livestock.chooseFarm')"
             required
             autofocus
+            @update:model-value="changeFarm"
           >
             <template #item="{ props, item }">
               <VListItem
@@ -632,6 +674,34 @@ onMounted(() => {
               />
             </template>
           </VSelect>
+
+          <VSelect
+            v-model="form.house_id"
+            :items="houses"
+            item-title="name"
+            item-value="id"
+            :label="t('livestock.house')"
+            :placeholder="t('livestock.chooseHouse')"
+            :disabled="!form.farm_id || !houses.length"
+            required
+          >
+            <template #item="{ props, item }">
+              <VListItem
+                v-bind="props"
+                :subtitle="`${item.raw.code} · ${t('livestock.capacityBirds', { count: formatNumber(item.raw.capacity) })}`"
+              />
+            </template>
+          </VSelect>
+
+          <VAlert
+            v-if="form.farm_id && !houses.length"
+            type="info"
+            variant="tonal"
+            density="compact"
+            class="mb-4"
+          >
+            {{ t('livestock.noHouse') }}
+          </VAlert>
 
           <VRow class="mt-1">
             <VCol

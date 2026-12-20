@@ -3,6 +3,7 @@ import { localeFromLanguage, setLocale } from '@/plugins/i18n'
 
 const defaultModuleAccess = {
   farms: { view: ['admin', 'developer', 'operator', 'viewer'], create: ['admin', 'developer', 'operator'], update: ['admin', 'developer', 'operator'], delete: ['admin', 'developer'] },
+  houses: { view: ['admin', 'developer', 'operator', 'viewer'], create: ['admin', 'developer', 'operator'], update: ['admin', 'developer', 'operator'], delete: ['admin', 'developer'] },
   livestock: { view: ['admin', 'developer', 'operator', 'viewer'], create: ['admin', 'developer', 'operator'], update: ['admin', 'developer', 'operator'], delete: ['admin', 'developer'] },
   production: { view: ['admin', 'developer', 'operator', 'viewer'], create: ['admin', 'developer', 'operator'], update: ['admin', 'developer', 'operator'], delete: ['admin', 'developer'] },
   reports: { view: ['admin', 'developer', 'operator', 'viewer'] },

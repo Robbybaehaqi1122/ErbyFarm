@@ -1,133 +1,193 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
 import { http } from '@/services/http'
-import { useI18n } from 'vue-i18n'
 
 const auth = useAuthStore()
+const route = useRoute()
+const router = useRouter()
 const { t } = useI18n()
 const canCreate = computed(() => auth.canAccessModule('farms', 'create'))
 const canUpdate = computed(() => auth.canAccessModule('farms', 'update'))
 const canDelete = computed(() => auth.canAccessModule('farms', 'delete'))
-
-// Dialog states
+const companies = ref([])
+const selectedCompanyId = ref(null)
+const farms = ref([])
+const loading = ref(false)
 const dialog = ref(false)
 const deleteDialog = ref(false)
-const loading = ref(false)
 const dialogLoading = ref(false)
 const deleteLoading = ref(false)
-
-// Table data
-const farms = ref([])
+const errorMessage = ref('')
 const editingId = ref(null)
-const dialogTitleKey = ref('farm.add')
-const dialogTitle = computed(() => t(dialogTitleKey.value))
+const deletingFarm = ref(null)
 
-const form = ref({
-  id: null,
+const emptyForm = () => ({
   name: '',
-  capacity: '',
+  ['farm_code']: '',
+  address: '',
+  description: '',
   status: 'active',
   notes: '',
 })
 
+const form = ref(emptyForm())
+const dialogTitle = computed(() => t(editingId.value ? 'farm.edit' : 'farm.add'))
+
 const statusOptions = computed(() => [
-  { value: 'active', label: t('farm.active') },
-  { value: 'maintenance', label: t('farm.maintenance') },
-  { value: 'inactive', label: t('farm.inactive') },
+  { value: 'active', title: t('farm.active') },
+  { value: 'maintenance', title: t('farm.maintenance') },
+  { value: 'inactive', title: t('farm.inactive') },
 ])
 
-const statusColors = {
-  active: 'success',
-  maintenance: 'warning',
-  inactive: 'error',
-}
+const statusColors = { active: 'success', maintenance: 'warning', inactive: 'error' }
 
 const headers = computed(() => [
   { title: t('farm.name'), key: 'name', align: 'start' },
-  { title: t('farm.capacityHeader'), key: 'capacity', align: 'center' },
+  { title: t('farm.code'), key: 'farm_code' },
+  { title: t('farm.address'), key: 'address' },
   { title: t('farm.status'), key: 'status', align: 'center' },
   { title: t('common.actions'), key: 'actions', align: 'center', sortable: false },
 ])
 
+const contextQuery = () => auth.isDeveloper && selectedCompanyId.value
+  ? `?company_id=${selectedCompanyId.value}`
+  : ''
+
+const loadCompanies = async () => {
+  const response = await http.get('/api/companies')
+
+  companies.value = response.data ?? response ?? []
+  selectedCompanyId.value = Number(route.query.company_id) || companies.value[0]?.id || null
+}
+
 const fetchFarms = async () => {
+  if (auth.isDeveloper && !selectedCompanyId.value) {
+    farms.value = []
+
+    return
+  }
+
   loading.value = true
   try {
-    const res = await http.get('/api/farms')
+    const response = await http.get(`/api/farms${contextQuery()}`)
 
-    farms.value = res?.data ?? res ?? []
-  } catch (error) {
+    farms.value = response.data ?? response ?? []
+  }
+  catch (error) {
     console.error(error)
-  } finally {
+    errorMessage.value = error.data?.message ?? t('farm.loadFailed')
+  }
+  finally {
     loading.value = false
   }
 }
 
 const openCreateDialog = () => {
   editingId.value = null
-  dialogTitleKey.value = 'farm.add'
-  form.value = { id: null, name: '', capacity: '', status: 'active', notes: '' }
+  errorMessage.value = ''
+  form.value = emptyForm()
   dialog.value = true
 }
 
 const openEditDialog = farm => {
   editingId.value = farm.id
-  dialogTitleKey.value = 'farm.edit'
-  form.value = { ...farm }
+  errorMessage.value = ''
+  form.value = { ...emptyForm(), ...farm }
   dialog.value = true
 }
 
 const saveFarm = async () => {
+  errorMessage.value = ''
   dialogLoading.value = true
+
   try {
     const payload = {
       name: form.value.name,
-      capacity: parseInt(form.value.capacity, 10),
+      ['farm_code']: form.value.farm_code,
+      address: form.value.address || null,
+      description: form.value.description || null,
       status: form.value.status,
-      notes: form.value.notes,
+      notes: form.value.notes || null,
     }
 
-    if (editingId.value) {
-      await http.patch(`/api/farms/${editingId.value}`, payload)
-    } else {
-      await http.post('/api/farms', payload)
-    }
+    if (auth.isDeveloper)
+      payload['company_id'] = selectedCompanyId.value
+
+    if (editingId.value)
+      await http.patch(`/api/farms/${editingId.value}${contextQuery()}`, payload)
+    else
+      await http.post(`/api/farms${contextQuery()}`, payload)
 
     dialog.value = false
     await fetchFarms()
-  } catch (error) {
-    console.error(error)
-    alert(error.data?.message ?? t('farm.saveFailed'))
-  } finally {
+  }
+  catch (error) {
+    const firstError = Object.values(error.errors ?? {})[0]?.[0]
+
+    errorMessage.value = firstError ?? error.data?.message ?? t('farm.saveFailed')
+  }
+  finally {
     dialogLoading.value = false
   }
 }
 
+const openFarm = farm => {
+  router.push({
+    name: 'farm-detail',
+    params: { farmId: farm.id },
+    query: auth.isDeveloper ? { ['company_id']: selectedCompanyId.value } : {},
+  })
+}
+
 const confirmDelete = farm => {
-  editingId.value = farm.id
+  deletingFarm.value = farm
+  errorMessage.value = ''
   deleteDialog.value = true
 }
 
 const deleteFarm = async () => {
+  if (!deletingFarm.value)
+    return
+
   deleteLoading.value = true
+  errorMessage.value = ''
   try {
-    await http.delete(`/api/farms/${editingId.value}`)
+    await http.delete(`/api/farms/${deletingFarm.value.id}${contextQuery()}`)
     deleteDialog.value = false
     await fetchFarms()
-  } catch (error) {
-    console.error(error)
-    alert(error.data?.message ?? t('farm.deleteFailed'))
-  } finally {
+  }
+  catch (error) {
+    errorMessage.value = error.data?.message ?? t('farm.deleteFailed')
+  }
+  finally {
     deleteLoading.value = false
   }
 }
 
-onMounted(() => fetchFarms())
+const changeCompany = async companyId => {
+  selectedCompanyId.value = companyId
+  await fetchFarms()
+}
+
+onMounted(async () => {
+  try {
+    if (auth.isDeveloper)
+      await loadCompanies()
+
+    await fetchFarms()
+  }
+  catch (error) {
+    console.error(error)
+    errorMessage.value = error.data?.message ?? t('farm.loadFailed')
+  }
+})
 </script>
 
 <template>
   <div>
-    <div class="d-flex align-center justify-space-between mb-6">
+    <div class="d-flex align-center justify-space-between flex-wrap gap-4 mb-6">
       <div>
         <h1 class="text-h5 font-weight-semibold">
           {{ t('farm.title') }}
@@ -136,54 +196,84 @@ onMounted(() => fetchFarms())
           {{ t('farm.description') }}
         </p>
       </div>
-
       <VBtn
         v-if="canCreate"
         color="primary"
-        variant="tonal"
         prepend-icon="bx-plus"
+        :disabled="auth.isDeveloper && !selectedCompanyId"
         @click="openCreateDialog"
       >
         {{ t('farm.add') }}
       </VBtn>
     </div>
 
-    <VCard>
+    <VCard class="mb-4">
+      <VCardText v-if="auth.isDeveloper">
+        <VSelect
+          :model-value="selectedCompanyId"
+          :items="companies"
+          item-title="name"
+          item-value="id"
+          :label="t('farm.company')"
+          :placeholder="t('farm.chooseCompany')"
+          hide-details
+          @update:model-value="changeCompany"
+        />
+      </VCardText>
+      <VAlert
+        v-if="errorMessage"
+        type="error"
+        variant="tonal"
+        closable
+        class="ma-4"
+        @click:close="errorMessage = ''"
+      >
+        {{ errorMessage }}
+      </VAlert>
       <VDataTable
         :loading="loading"
         :items="farms"
         :headers="headers"
         item-key="id"
-        show-select
       >
         <template #item.name="{ item }">
-          <div class="font-weight-medium">
+          <button
+            type="button"
+            class="text-primary font-weight-medium text-start"
+            @click="openFarm(item)"
+          >
             {{ item.name }}
-          </div>
+          </button>
         </template>
-
-        <template #item.capacity="{ item }">
-          <span class="text-center">{{ item.capacity }}</span> {{ t('farm.capacityUnit') }}
+        <template #item.address="{ item }">
+          {{ item.address || '—' }}
         </template>
-
         <template #item.status="{ item }">
           <VChip
             :color="statusColors[item.status]"
             size="small"
             variant="tonal"
           >
-            {{ t(`farm.${item.status === 'active' ? 'active' : item.status === 'maintenance' ? 'maintenance' : 'inactive'}`) }}
+            {{ t(`farm.${item.status}`) }}
           </VChip>
         </template>
-
         <template #item.actions="{ item }">
-          <div class="d-flex justify-center gap-2">
+          <div class="d-flex justify-center gap-1">
+            <VBtn
+              icon
+              size="small"
+              variant="text"
+              :title="t('farm.view')"
+              @click="openFarm(item)"
+            >
+              <VIcon icon="bx-show" />
+            </VBtn>
             <VBtn
               v-if="canUpdate"
               icon
               size="small"
-              variant="outlined"
-              color="primary"
+              variant="text"
+              :title="t('common.edit')"
               @click="openEditDialog(item)"
             >
               <VIcon icon="bx-pencil" />
@@ -192,79 +282,102 @@ onMounted(() => fetchFarms())
               v-if="canDelete"
               icon
               size="small"
-              variant="outlined"
+              variant="text"
               color="error"
+              :title="t('common.delete')"
               @click="confirmDelete(item)"
             >
               <VIcon icon="bx-trash" />
             </VBtn>
           </div>
         </template>
-
         <template #no-data>
           <div class="text-center py-12">
             <VIcon
-              icon="bx-farm"
-              size="64"
-              color="light-gray"
+              icon="bx-building"
+              size="56"
+              color="medium-emphasis"
             />
-            <div class="text-subtitle-1 text-medium-emphasis mt-4">
+            <div class="text-body-1 text-medium-emphasis mt-3">
               {{ t('farm.noData') }}
             </div>
-            <VBtn
-              v-if="canCreate"
-              color="primary"
-              variant="tonal"
-              prepend-icon="bx-plus"
-              class="mt-4"
-              @click="openCreateDialog"
-            >
-              {{ t('farm.addFirst') }}
-            </VBtn>
           </div>
         </template>
       </VDataTable>
     </VCard>
 
-    <!-- Add / Edit Dialog -->
     <VDialog
       v-model="dialog"
-      max-width="500"
+      max-width="720"
     >
       <VCard>
         <VCardTitle>{{ dialogTitle }}</VCardTitle>
-
         <VCardText>
-          <VTextField
-            v-model="form.name"
-            :label="t('farm.name')"
-            :placeholder="t('farm.namePlaceholder')"
-            required
-            autofocus
-          />
-          <VTextField
-            v-model="form.capacity"
-            :label="t('farm.capacity')"
-            type="number"
-            :placeholder="t('farm.capacityPlaceholder')"
-            required
-          />
-          <VSelect
-            v-model="form.status"
-            :items="statusOptions"
-            item-title="label"
-            item-value="value"
-            :label="t('farm.status')"
-            required
-          />
-          <VTextarea
-            v-model="form.notes"
-            :label="t('farm.notes')"
-            :placeholder="t('farm.notesPlaceholder')"
-            rows="3"
-          />
+          <VAlert
+            v-if="errorMessage"
+            type="error"
+            variant="tonal"
+            class="mb-4"
+          >
+            {{ errorMessage }}
+          </VAlert>
+          <VRow>
+            <VCol
+              cols="12"
+              md="7"
+            >
+              <VTextField
+                v-model="form.name"
+                :label="t('farm.name')"
+                required
+              />
+            </VCol>
+            <VCol
+              cols="12"
+              md="5"
+            >
+              <VTextField
+                v-model="form.farm_code"
+                :label="t('farm.code')"
+                required
+              />
+            </VCol>
+            <VCol cols="12">
+              <VTextarea
+                v-model="form.address"
+                :label="t('farm.address')"
+                rows="2"
+              />
+            </VCol>
+            <VCol cols="12">
+              <VTextarea
+                v-model="form.description"
+                :label="t('farm.descriptionField')"
+                rows="2"
+              />
+            </VCol>
+            <VCol
+              cols="12"
+              md="6"
+            >
+              <VSelect
+                v-model="form.status"
+                :items="statusOptions"
+                item-title="title"
+                item-value="value"
+                :label="t('farm.status')"
+                required
+              />
+            </VCol>
+            <VCol cols="12">
+              <VTextarea
+                v-model="form.notes"
+                :label="t('farm.legacyNotes')"
+                rows="2"
+              />
+            </VCol>
+          </VRow>
         </VCardText>
-
         <VCardActions>
           <VSpacer />
           <VBtn
@@ -284,14 +397,21 @@ onMounted(() => fetchFarms())
       </VCard>
     </VDialog>
 
-    <!-- Delete Confirmation Dialog -->
     <VDialog
       v-model="deleteDialog"
-      max-width="400"
+      max-width="440"
     >
       <VCard>
         <VCardTitle>{{ t('farm.deleteTitle') }}</VCardTitle>
         <VCardText>
+          <VAlert
+            v-if="errorMessage"
+            type="error"
+            variant="tonal"
+            class="mb-3"
+          >
+            {{ errorMessage }}
+          </VAlert>
           {{ t('farm.deleteMessage') }}
         </VCardText>
         <VCardActions>
