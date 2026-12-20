@@ -1,40 +1,25 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 
 <head>
   <meta charset="UTF-8" />
   <link rel="icon" href="{{ asset('favicon.ico') }}" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sneat - Vuetify Vuejs Admin Template</title>
+  <title>PoultryOS | Smart Poultry Farming</title>
   <link rel="stylesheet" type="text/css" href="{{ asset('loader.css') }}" />
   @vite(['resources/js/main.js'])
 </head>
 
 <body>
   <div id="app">
-    <div id="loading-bg">
-      <div class="loading-logo">
-         <img src="{{ asset('images/logo-erbyfarm.jfif') }}" alt="Erbyfarm logo" width="100" height="80" />
-
+    <div id="loading-bg" role="status" aria-live="polite" aria-label="PoultryOS sedang memuat aplikasi">
+      <div class="poultry-loader-ring">
+        <img class="poultry-loader-icon" src="{{ asset('images/poultryos-icon.png') }}" alt="" width="66" height="66" onerror="this.style.display='none'" />
       </div>
-      <div class="loading">
-        <div class="effect-1 effects"></div>
-        <div class="effect-2 effects"></div>
-        <div class="effect-3 effects"></div>
-      </div>
+      <div class="poultry-loader-brand">Poultry<span>OS</span></div>
+      <p class="poultry-loader-caption">Preparing your smart farm<span class="poultry-loader-dots">...</span></p>
     </div>
   </div>
-  
-  <script>
-    const loaderColor = localStorage.getItem('sneat-initial-loader-bg') || '#FFFFFF'
-    const primaryColor = localStorage.getItem('sneat-initial-loader-color') || '#696CFF'
-
-    if (loaderColor)
-      document.documentElement.style.setProperty('--initial-loader-bg', loaderColor)
-
-    if (primaryColor)
-      document.documentElement.style.setProperty('--initial-loader-color', primaryColor)
-  </script>
 </body>
 
 </html>
